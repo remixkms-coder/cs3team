@@ -2047,7 +2047,7 @@
             alert(`✅ [${oldMgr}] 담당자의 ${count}개 지역이 [${newMgr}] 담당자로 일괄 변경되었습니다.`);
         }
 
-        function handleExcelUpload(event) {
+function handleExcelUpload(event) {
             const file = event.target.files[0];
             if (!file) return;
 
@@ -2056,35 +2056,84 @@
                 try {
                     const data = new Uint8Array(e.target.result);
                     const workbook = XLSX.read(data, { type: 'array' });
-                    const sheet = workbook.Sheets[workbook.SheetNames[0]];
-                    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
 
                     let updatedCount = 0;
-                    rows.forEach(row => {
-                        if (!row || row.length < 7) return;
-                        if (activeCenterKey === 'gwangju') {
-                            const regionName = String(row[14] || '').trim();
-                            const sysVal = parseInt(String(row[15] || '').replace(/,/g, ''), 10);
-                            const tripVal = parseInt(String(row[16] || '').replace(/,/g, ''), 10);
-                            if (regionName && !isNaN(sysVal) && !isNaN(tripVal)) {
-                                const matched = tableData.find(d => d.region === regionName);
-                                if (matched) {
-                                    matched.system = sysVal;
-                                    matched.trip = tripVal;
-                                    updatedCount++;
+                    const updatedIds = new Set();
+
+                    // 모든 시트를 순회하며 일치하는 지역명 탐색
+                    workbook.SheetNames.forEach(sheetName => {
+                        const sheet = workbook.Sheets[sheetName];
+                        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+                        if (!rows || rows.length === 0) return;
+
+                        // 1. 헤더 행 탐색 (지역구분/지역명, SYSTEM, 출장 열 위치 자동 감지)
+                        let headerRowIdx = -1;
+                        let colRegion = -1;
+                        let colSys = -1;
+                        let colTrip = -1;
+
+                        for (let r = 0; r < Math.min(rows.length, 15); r++) {
+                            const row = rows[r];
+                            if (!row) continue;
+                            row.forEach((cell, cIdx) => {
+                                const text = String(cell || '').replace(/\s+/g, '').toLowerCase();
+                                if (text.includes('지역구분') || text === '지역' || text === '지역명' || text === '시군구') {
+                                    colRegion = cIdx;
+                                    headerRowIdx = r;
+                                } else if (text === 'system' || text === 'sys' || text.includes('시스템')) {
+                                    colSys = cIdx;
+                                } else if (text.includes('출장') && !text.includes('d-avg') && !text.includes('평균')) {
+                                    colTrip = cIdx;
                                 }
+                            });
+                            if (colRegion !== -1 && colSys !== -1 && colTrip !== -1) break;
+                        }
+
+                        // 2. 헤더를 못 찾은 경우 기존 고정 열 인덱스(O/P/Q 또는 E/F/G) 폴백 적용
+                        const startRow = headerRowIdx !== -1 ? headerRowIdx + 1 : 0;
+
+                        for (let r = startRow; r < rows.length; r++) {
+                            const row = rows[r];
+                            if (!row || row.length < 3) continue;
+
+                            let candidateRegions = [];
+                            let sysVal = NaN;
+                            let tripVal = NaN;
+
+                            if (colRegion !== -1 && colSys !== -1 && colTrip !== -1) {
+                                // 자동 감지된 열 사용
+                                const rName = String(row[colRegion] || '').trim();
+                                if (rName) candidateRegions.push(rName);
+                                sysVal = parseInt(String(row[colSys] || '').replace(/,/g, ''), 10);
+                                tripVal = parseInt(String(row[colTrip] || '').replace(/,/g, ''), 10);
+                            } else if (activeCenterKey === 'gwangju') {
+                                // 광주 기존 원본 양식 (O, P, Q열)
+                                const rName = String(row[14] || '').trim();
+                                if (rName) candidateRegions.push(rName);
+                                sysVal = parseInt(String(row[15] || '').replace(/,/g, ''), 10);
+                                tripVal = parseInt(String(row[16] || '').replace(/,/g, ''), 10);
+                            } else {
+                                // 대전 기존 원본 양식 (E, F, G, H열)
+                                const rA = String(row[4] || '').trim();
+                                const rB = String(row[5] || '').trim();
+                                if (rB) candidateRegions.push(rB);
+                                if (rA) candidateRegions.push(rA);
+                                sysVal = parseInt(String(row[6] || '').replace(/,/g, ''), 10);
+                                tripVal = parseInt(String(row[7] || '').replace(/,/g, ''), 10);
                             }
-                        } else {
-                            const regionA = String(row[4] || '').trim();
-                            const regionB = String(row[5] || '').trim();
-                            const targetRegion = regionB || regionA;
-                            const sysVal = parseInt(String(row[6] || '').replace(/,/g, ''), 10);
-                            const tripVal = parseInt(String(row[7] || '').replace(/,/g, ''), 10);
-                            if (targetRegion && !isNaN(sysVal) && !isNaN(tripVal)) {
-                                const matched = tableData.find(d => d.region === targetRegion);
+
+                            if (candidateRegions.length > 0 && !isNaN(sysVal) && !isNaN(tripVal)) {
+                                // 공백 제거 후 정확 일치 또는 포함 일치 탐색
+                                const matched = tableData.find(d => {
+                                    if (updatedIds.has(d.id)) return false;
+                                    const targetClean = d.region.replace(/\s+/g, '');
+                                    return candidateRegions.some(c => c.replace(/\s+/g, '') === targetClean);
+                                });
+
                                 if (matched) {
                                     matched.system = sysVal;
                                     matched.trip = tripVal;
+                                    updatedIds.add(matched.id);
                                     updatedCount++;
                                 }
                             }
@@ -2096,7 +2145,7 @@
                         filterData();
                         alert(`✅ 엑셀 파일에서 ${cfg.name} ${updatedCount}개 구역의 SYSTEM 및 출장 건수가 업데이트되었습니다!`);
                     } else {
-                        alert(`일치하는 ${cfg.name} 지역명과 수치 열을 찾지 못했습니다.`);
+                        alert(`❌ 일치하는 ${cfg.name} 지역명과 수치 열을 찾지 못했습니다.\n(현재 선택된 탭: ${cfg.name} / 엑셀에 '지역구분', 'SYSTEM', '출장' 열이 포함되어 있는지 확인해 주세요.)`);
                     }
                 } catch (err) {
                     console.error(err);

@@ -2057,29 +2057,131 @@ function handleExcelUpload(event) {
                     const data = new Uint8Array(e.target.result);
                     const workbook = XLSX.read(data, { type: 'array' });
 
+                    // 1. '2026년 지역별 출장 발생(송부용).xlsx' (TABLE 시트 - 읍면동 로우 집계형) 감지
+                    if (workbook.SheetNames.includes('TABLE')) {
+                        const sheet = workbook.Sheets['TABLE'];
+                        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+                        const agg = { gwangju: {}, daejeon: {} };
+                        const addSum = (cKey, regionKey, sys, trip) => {
+                            if (!agg[cKey][regionKey]) agg[cKey][regionKey] = { system: 0, trip: 0 };
+                            agg[cKey][regionKey].system += sys;
+                            agg[cKey][regionKey].trip += trip;
+                        };
+
+                        for (let r = 3; r < rows.length; r++) {
+                            const row = rows[r];
+                            if (!row || !row[1]) continue;
+
+                            const centerName = String(row[1] || '').trim();
+                            const r1 = String(row[2] || '').trim(); // 시도 (광주, 전남, 전북, 대전, 세종, 충북, 충남)
+                            const r2 = String(row[3] || '').trim(); // 시군구 (광산구, 청주시, 천안시 등)
+                            const r3 = String(row[4] || '').trim(); // 읍면동 / 청주시 구
+                            const r4 = String(row[5] || '').trim(); // 리 / 청원구 읍면
+                            const sysVal = parseInt(String(row[8] || '0').replace(/,/g, ''), 10) || 0;
+                            const tripVal = parseInt(String(row[16] || '0').replace(/,/g, ''), 10) || 0;
+
+                            if (centerName === '광주센터') {
+                                let mapped = r2;
+                                if (r2 === '보성군' && r3.includes('벌교')) mapped = '벌교';
+                                if (mapped) addSum('gwangju', mapped, sysVal, tripVal);
+                            } else if (centerName === '대전센터') {
+                                const full = `${r1} ${r2} ${r3} ${r4}`;
+                                let mapped = r2;
+
+                                if (r1 === '전북' && r2 === '무주군') {
+                                    mapped = '전북 무주군';
+                                } else if (full.includes('장호원')) {
+                                    mapped = '장호원읍';
+                                } else if (r2 === '청주시') {
+                                    if (r3.includes('상당구')) mapped = '상당구';
+                                    else if (r3.includes('서원구')) mapped = '서원구';
+                                    else if (r3.includes('흥덕구')) mapped = '흥덕구';
+                                    else if (r3.includes('청원구')) {
+                                        mapped = (r4.includes('오창') || r4.includes('북이'))
+                                            ? '청원구 오창, 북이'
+                                            : '청원구 오창, 북이 제외';
+                                    }
+                                } else if (r1 === '세종') {
+                                    mapped = full.includes('조치원') ? '세종 조치원' : '세종 조치원 제외';
+                                } else if (r2 === '천안시') {
+                                    mapped = ['성환', '성거', '직산', '입장', '불당', '백석', '두정'].some(k => full.includes(k))
+                                        ? '천안 일부'
+                                        : '천안시';
+                                } else if (r1 === '대전') {
+                                    if (full.includes('관평')) mapped = '대전 관평동';
+                                    else if (full.includes('신탄진')) mapped = '대전 신탄진';
+                                    else if (full.includes('상서')) mapped = '대전 상서동';
+                                    else if (full.includes('둔곡') || full.includes('구즉')) mapped = '대전 둔곡동';
+                                    else if (full.includes('신성')) mapped = '대전 신성동';
+                                    else if (full.includes('관저')) mapped = '관저동 외20';
+                                    else mapped = '대전';
+                                }
+                                if (mapped) addSum('daejeon', mapped, sysVal, tripVal);
+                            }
+                        }
+
+                        // 광주센터 & 대전센터 저장소 동시 갱신
+                        let gjUpdated = 0, djUpdated = 0;
+
+                        ['gwangju', 'daejeon'].forEach(cKey => {
+                            const cCfg = CENTER_CONFIGS[cKey];
+                            const targetList = (activeCenterKey === cKey)
+                                ? tableData
+                                : (JSON.parse(localStorage.getItem(cCfg.storageDataKey)) || JSON.parse(JSON.stringify(cCfg.defaultData)));
+
+                            targetList.forEach(item => {
+                                const found = agg[cKey][item.region];
+                                if (found) {
+                                    item.system = found.system;
+                                    item.trip = found.trip;
+                                    if (cKey === 'gwangju') gjUpdated++;
+                                    else djUpdated++;
+                                }
+                            });
+
+                            localStorage.setItem(cCfg.storageDataKey, JSON.stringify(targetList));
+                        });
+
+                        // 기준 라벨(2026.1~10월)도 자동 업데이트
+                        CENTER_CONFIGS.gwangju.tripMetricLabel = '26Y(1~10월) 출장';
+                        CENTER_CONFIGS.gwangju.shortTripLabel = '26Y 출장';
+                        CENTER_CONFIGS.gwangju.annualFactor = 1.2; // 10개월 -> 12개월 환산
+                        CENTER_CONFIGS.daejeon.tripMetricLabel = '26Y(1~10월) 출장';
+                        CENTER_CONFIGS.daejeon.shortTripLabel = '26Y 출장';
+                        CENTER_CONFIGS.daejeon.annualFactor = 1.2;
+
+                        if (activeCenterKey === 'cs3') {
+                            renderCs3SummaryView();
+                        } else {
+                            document.getElementById('tripCardLabel').innerText = `${cfg.shortTripLabel} 합계`;
+                            document.getElementById('tripColHeader').innerText = cfg.shortTripLabel;
+                            persistState('2026.1~10월 반영됨');
+                            filterData();
+                        }
+
+                        alert(`✅ [2026년 지역별 출장 발생(송부용)] 데이터 반영 완료!\n• 광주센터: ${gjUpdated}개 구역 업데이트\n• 대전센터: ${djUpdated}개 구역 업데이트\n(읍·면·동 데이터가 구역별로 자동 합산되었습니다)`);
+                        event.target.value = '';
+                        return;
+                    }
+
+                    // 2. 일반 요약표 / 내보내기 엑셀 양식 폴백 처리
                     let updatedCount = 0;
                     const updatedIds = new Set();
 
-                    // 모든 시트를 순회하며 일치하는 지역명 탐색
                     workbook.SheetNames.forEach(sheetName => {
                         const sheet = workbook.Sheets[sheetName];
                         const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
                         if (!rows || rows.length === 0) return;
 
-                        // 1. 헤더 행 탐색 (지역구분/지역명, SYSTEM, 출장 열 위치 자동 감지)
-                        let headerRowIdx = -1;
-                        let colRegion = -1;
-                        let colSys = -1;
-                        let colTrip = -1;
-
+                        let headerRowIdx = -1, colRegion = -1, colSys = -1, colTrip = -1;
                         for (let r = 0; r < Math.min(rows.length, 15); r++) {
                             const row = rows[r];
                             if (!row) continue;
                             row.forEach((cell, cIdx) => {
                                 const text = String(cell || '').replace(/\s+/g, '').toLowerCase();
                                 if (text.includes('지역구분') || text === '지역' || text === '지역명' || text === '시군구') {
-                                    colRegion = cIdx;
-                                    headerRowIdx = r;
+                                    colRegion = cIdx; headerRowIdx = r;
                                 } else if (text === 'system' || text === 'sys' || text.includes('시스템')) {
                                     colSys = cIdx;
                                 } else if (text.includes('출장') && !text.includes('d-avg') && !text.includes('평균')) {
@@ -2089,47 +2191,17 @@ function handleExcelUpload(event) {
                             if (colRegion !== -1 && colSys !== -1 && colTrip !== -1) break;
                         }
 
-                        // 2. 헤더를 못 찾은 경우 기존 고정 열 인덱스(O/P/Q 또는 E/F/G) 폴백 적용
                         const startRow = headerRowIdx !== -1 ? headerRowIdx + 1 : 0;
-
                         for (let r = startRow; r < rows.length; r++) {
                             const row = rows[r];
                             if (!row || row.length < 3) continue;
 
-                            let candidateRegions = [];
-                            let sysVal = NaN;
-                            let tripVal = NaN;
+                            const rName = colRegion !== -1 ? String(row[colRegion] || '').trim() : '';
+                            const sysVal = colSys !== -1 ? parseInt(String(row[colSys] || '').replace(/,/g, ''), 10) : NaN;
+                            const tripVal = colTrip !== -1 ? parseInt(String(row[colTrip] || '').replace(/,/g, ''), 10) : NaN;
 
-                            if (colRegion !== -1 && colSys !== -1 && colTrip !== -1) {
-                                // 자동 감지된 열 사용
-                                const rName = String(row[colRegion] || '').trim();
-                                if (rName) candidateRegions.push(rName);
-                                sysVal = parseInt(String(row[colSys] || '').replace(/,/g, ''), 10);
-                                tripVal = parseInt(String(row[colTrip] || '').replace(/,/g, ''), 10);
-                            } else if (activeCenterKey === 'gwangju') {
-                                // 광주 기존 원본 양식 (O, P, Q열)
-                                const rName = String(row[14] || '').trim();
-                                if (rName) candidateRegions.push(rName);
-                                sysVal = parseInt(String(row[15] || '').replace(/,/g, ''), 10);
-                                tripVal = parseInt(String(row[16] || '').replace(/,/g, ''), 10);
-                            } else {
-                                // 대전 기존 원본 양식 (E, F, G, H열)
-                                const rA = String(row[4] || '').trim();
-                                const rB = String(row[5] || '').trim();
-                                if (rB) candidateRegions.push(rB);
-                                if (rA) candidateRegions.push(rA);
-                                sysVal = parseInt(String(row[6] || '').replace(/,/g, ''), 10);
-                                tripVal = parseInt(String(row[7] || '').replace(/,/g, ''), 10);
-                            }
-
-                            if (candidateRegions.length > 0 && !isNaN(sysVal) && !isNaN(tripVal)) {
-                                // 공백 제거 후 정확 일치 또는 포함 일치 탐색
-                                const matched = tableData.find(d => {
-                                    if (updatedIds.has(d.id)) return false;
-                                    const targetClean = d.region.replace(/\s+/g, '');
-                                    return candidateRegions.some(c => c.replace(/\s+/g, '') === targetClean);
-                                });
-
+                            if (rName && !isNaN(sysVal) && !isNaN(tripVal)) {
+                                const matched = tableData.find(d => !updatedIds.has(d.id) && d.region.replace(/\s+/g, '') === rName.replace(/\s+/g, ''));
                                 if (matched) {
                                     matched.system = sysVal;
                                     matched.trip = tripVal;
@@ -2143,9 +2215,9 @@ function handleExcelUpload(event) {
                     if (updatedCount > 0) {
                         persistState('엑셀 반영 저장됨');
                         filterData();
-                        alert(`✅ 엑셀 파일에서 ${cfg.name} ${updatedCount}개 구역의 SYSTEM 및 출장 건수가 업데이트되었습니다!`);
+                        alert(`✅ 엑셀 파일에서 ${cfg.name} ${updatedCount}개 구역이 업데이트되었습니다!`);
                     } else {
-                        alert(`❌ 일치하는 ${cfg.name} 지역명과 수치 열을 찾지 못했습니다.\n(현재 선택된 탭: ${cfg.name} / 엑셀에 '지역구분', 'SYSTEM', '출장' 열이 포함되어 있는지 확인해 주세요.)`);
+                        alert(`❌ 일치하는 ${cfg.name} 지역명과 수치 열을 찾지 못했습니다.`);
                     }
                 } catch (err) {
                     console.error(err);

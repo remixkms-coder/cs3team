@@ -596,7 +596,7 @@
 
         <!-- 우측: 각조별 정렬된 섹터 드래그 설정 영역 -->
         <div class="visual-section">
-            <div class="drag-notice" id="dragNoticeText">💡 <b>사용 팁:</b><br>1. 대전·청주·천안·세종의 <b>구 및 읍·면·동 단위</b>까지 정밀 행정경계가 개별 색칠됩니다.<br>2. 구역 태그를 드래그하면 지도 색상이 즉시 바뀌며 CS3팀 요약에도 자동 반영됩니다.</div>
+            <div class="drag-notice" id="dragNoticeText">💡 <b>사용 팁:</b><br>1. 시·군·구(대전·청주 자치구 및 장호원읍 포함) 행정경계가 섹터별 색상으로 표시됩니다.<br>2. 구역 태그를 드래그하면 지도 색상이 즉시 바뀌며 CS3팀 요약에도 자동 반영됩니다.</div>
             <div id="sectorContainer" style="flex: 1; overflow-y: auto;"></div>
         </div>
     </div>
@@ -788,9 +788,9 @@
                 pptSubTitle: '전 섹터(광주A·광주B·전남A·전남B·전북A·전북B·자재/전남) 담당 매니저 및 로테이션 배정 요약',
                 pptFooterNote: '지앤서비스 광주센터 | 지역별 출장 및 섹터 운영안 (각 조별 만근자 백업 체계)',
                 majorThreshold: 150,
-                storageDataKey: 'gwangju_2026_map_v11',
-                storageColorKey: 'gwangju_2026_group_colors_v11',
-                storageSlotsKey: 'gwangju_2026_saved_slots_v11',
+                storageDataKey: 'gwangju_2026_map_v12',
+                storageColorKey: 'gwangju_2026_group_colors_v12',
+                storageSlotsKey: 'gwangju_2026_saved_slots_v12',
                 groupOrder: ['광주A', '광주B', '전남A', '전남B', '전북A', '전북B', '자재/전남'],
                 defaultGroupColors: {
                     '광주A': '#e63946',
@@ -864,9 +864,9 @@
                 pptSubTitle: '전 섹터(충남·아산·천안·충북·청주·세종·대전) 담당 매니저 및 로테이션 배정 요약',
                 pptFooterNote: '지앤서비스 대전센터 | 지역별 출장 및 섹터 운영안 (자재·교육·조이마루: 황재환 / All Rotation: 박한종)',
                 majorThreshold: 300,
-                storageDataKey: 'daejeon_2026_map_v11',
-                storageColorKey: 'daejeon_2026_group_colors_v11',
-                storageSlotsKey: 'daejeon_2026_saved_slots_v11',
+                storageDataKey: 'daejeon_2026_map_v12',
+                storageColorKey: 'daejeon_2026_group_colors_v12',
+                storageSlotsKey: 'daejeon_2026_saved_slots_v12',
                 groupOrder: ['충남', '아산', '천안', '충북', '청주', '세종', '대전'],
                 defaultGroupColors: {
                     '충남': '#e63946',
@@ -875,44 +875,53 @@
                     '충북': '#2a9d8f',
                     '청주': '#0077b6',
                     '세종': '#7209b7',
-                    '대전': '#d62828',
+                    '대전': '#d62828'
                 },
-defaultData: [
-    { id: 1, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '태안군', system: 52, trip: 47 },
-    { id: 2, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '서산시', system: 281, trip: 209 },
-    { id: 3, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '당진시', system: 232, trip: 165 },
-    { id: 4, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '홍성군', system: 79, trip: 66 },
-    { id: 5, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '보령시', system: 101, trip: 51 },
-    { id: 6, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '예산군', system: 58, trip: 14 },
-    { id: 7, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '청양군', system: 8, trip: 10 },
-    { id: 8, group: '아산', rotation: '신동승', manager: '김학현', sido: '충남', region: '아산시', system: 553, trip: 852 },
-    { id: 9, group: '천안', rotation: '신동승', manager: '김동우', sido: '충남', region: '천안시', system: 1029, trip: 1560 },
-    { id: 10, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '진천군', system: 129, trip: 115 },
-    { id: 11, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '음성군', system: 152, trip: 289 },
-    { id: 12, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '증평군', system: 28, trip: 28 },
-    { id: 13, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '충주시', system: 229, trip: 264 },
-    { id: 14, group: '충북', rotation: '이근석', manager: '유창화', sido: '경기', region: '장호원읍', system: 34, trip: 29 },
-    { id: 15, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '괴산군', system: 8, trip: 3 },
-    { id: 16, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '청원구', system: 261, trip: 406 },
-    { id: 17, group: '청주', rotation: '이근석', manager: '유승환', sido: '충북', region: '상당구', system: 246, trip: 371 },
-    { id: 18, group: '청주', rotation: '이근석', manager: '유승환', sido: '충북', region: '서원구', system: 325, trip: 343 },
-    { id: 19, group: '청주', rotation: '이근석', manager: '유승환', sido: '충북', region: '흥덕구', system: 474, trip: 595 },
-    { id: 20, group: '세종', rotation: '김대환', manager: '이선학', sido: '세종', region: '세종', system: 415, trip: 545 },
-    { id: 21, group: '세종', rotation: '김대환', manager: '이선학', sido: '충남', region: '계룡시', system: 29, trip: 37 },
-    { id: 22, group: '세종', rotation: '김대환', manager: '이선학', sido: '충남', region: '공주시', system: 52, trip: 63 },
-    { id: 23, group: '세종', rotation: '김대환', manager: '이선학', sido: '충남', region: '논산시', system: 91, trip: 91 },
-    { id: 24, group: '세종', rotation: '김대환', manager: '이선학', sido: '충남', region: '부여군', system: 54, trip: 55 },
-    { id: 25, group: '대전', rotation: '김대환', manager: '김명석', sido: '대전', region: '서구', system: 487, trip: 610 },
-    { id: 26, group: '대전', rotation: '김대환', manager: '김명석', sido: '대전', region: '유성구', system: 395, trip: 407 },
-    { id: 27, group: '대전', rotation: '김대환', manager: '김명석', sido: '대전', region: '대덕구', system: 82, trip: 56 },
-    { id: 28, group: '대전', rotation: '김대환', manager: '김명석', sido: '대전', region: '동구', system: 149, trip: 114 },
-    { id: 29, group: '대전', rotation: '김대환', manager: '김명석', sido: '대전', region: '중구', system: 98, trip: 113 },
-    { id: 30, group: '대전', rotation: '김대환', manager: '김명석', sido: '전북', region: '무주군', system: 33, trip: 16 },
-    { id: 31, group: '대전', rotation: '김대환', manager: '김명석', sido: '충남', region: '금산군', system: 25, trip: 10 },
-    { id: 32, group: '대전', rotation: '김대환', manager: '김명석', sido: '충북', region: '보은군', system: 25, trip: 29 },
-    { id: 33, group: '대전', rotation: '김대환', manager: '김명석', sido: '충북', region: '영동군', system: 16, trip: 12 },
-    { id: 34, group: '대전', rotation: '김대환', manager: '김명석', sido: '충북', region: '옥천군', system: 46, trip: 35 }
-]
+                defaultData: [
+                    // 충남 (황재환 / 엄지석)
+                    { id: 1, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '태안군', lat: 36.7456, lng: 126.2981, system: 52, trip: 47 },
+                    { id: 2, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '서산시', lat: 36.7848, lng: 126.4503, system: 281, trip: 209 },
+                    { id: 3, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '당진시', lat: 36.8899, lng: 126.6459, system: 232, trip: 165 },
+                    { id: 4, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '홍성군', lat: 36.6013, lng: 126.6608, system: 79, trip: 66 },
+                    { id: 5, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '보령시', lat: 36.3334, lng: 126.6129, system: 101, trip: 51 },
+                    { id: 6, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '예산군', lat: 36.6824, lng: 126.8482, system: 58, trip: 14 },
+                    { id: 7, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '청양군', lat: 36.4591, lng: 126.8022, system: 8, trip: 10 },
+                    // 아산 (신동승 / 김학현)
+                    { id: 8, group: '아산', rotation: '신동승', manager: '김학현', sido: '충남', region: '아산시', lat: 36.7898, lng: 127.0018, system: 553, trip: 852 },
+                    // 천안 (신동승 / 김동우)
+                    { id: 9, group: '천안', rotation: '신동승', manager: '김동우', sido: '충남', region: '천안시', lat: 36.8151, lng: 127.1139, system: 1029, trip: 1560 },
+                    // 충북 (이근석 / 유창화)
+                    { id: 10, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '진천군', lat: 36.8553, lng: 127.4355, system: 129, trip: 115 },
+                    { id: 11, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '음성군', lat: 36.9403, lng: 127.6905, system: 152, trip: 289 },
+                    { id: 12, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '증평군', lat: 36.7853, lng: 127.5814, system: 28, trip: 28 },
+                    { id: 13, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '충주시', lat: 36.9910, lng: 127.9259, system: 229, trip: 264 },
+                    { id: 14, group: '충북', rotation: '이근석', manager: '유창화', sido: '경기', region: '장호원읍', lat: 37.1147, lng: 127.6322, system: 34, trip: 29 },
+                    { id: 15, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '괴산군', lat: 36.8153, lng: 127.7866, system: 8, trip: 3 },
+                    { id: 16, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '청원구', lat: 36.6806, lng: 127.4886, system: 261, trip: 406 },
+                    // 청주 (이근석 / 유승환)
+                    { id: 17, group: '청주', rotation: '이근석', manager: '유승환', sido: '충북', region: '상당구', lat: 36.6366, lng: 127.4913, system: 246, trip: 371 },
+                    { id: 18, group: '청주', rotation: '이근석', manager: '유승환', sido: '충북', region: '서원구', lat: 36.6156, lng: 127.4593, system: 325, trip: 343 },
+                    { id: 19, group: '청주', rotation: '이근석', manager: '유승환', sido: '충북', region: '흥덕구', lat: 36.6378, lng: 127.4294, system: 474, trip: 595 },
+                    // 세종 (김대환 / 이선학)
+                    { id: 20, group: '세종', rotation: '김대환', manager: '이선학', sido: '세종', region: '세종', lat: 36.4801, lng: 127.2890, system: 415, trip: 545 },
+                    { id: 21, group: '세종', rotation: '김대환', manager: '이선학', sido: '충남', region: '계룡시', lat: 36.2746, lng: 127.2486, system: 29, trip: 37 },
+                    { id: 22, group: '세종', rotation: '김대환', manager: '이선학', sido: '충남', region: '공주시', lat: 36.4465, lng: 127.1190, system: 52, trip: 63 },
+                    { id: 23, group: '세종', rotation: '김대환', manager: '이선학', sido: '충남', region: '논산시', lat: 36.1872, lng: 127.0987, system: 91, trip: 91 },
+                    { id: 24, group: '세종', rotation: '김대환', manager: '이선학', sido: '충남', region: '부여군', lat: 36.2757, lng: 126.9098, system: 54, trip: 55 },
+                    // 대전 (김대환 / 김명석)
+                    { id: 25, group: '대전', rotation: '김대환', manager: '김명석', sido: '대전', region: '서구', lat: 36.3554, lng: 127.3838, system: 487, trip: 610 },
+                    { id: 26, group: '대전', rotation: '김대환', manager: '김명석', sido: '대전', region: '유성구', lat: 36.3622, lng: 127.3561, system: 395, trip: 407 },
+                    { id: 27, group: '대전', rotation: '김대환', manager: '김명석', sido: '대전', region: '대덕구', lat: 36.3466, lng: 127.4153, system: 82, trip: 56 },
+                    { id: 28, group: '대전', rotation: '김대환', manager: '김명석', sido: '대전', region: '동구', lat: 36.3120, lng: 127.4548, system: 149, trip: 114 },
+                    { id: 29, group: '대전', rotation: '김대환', manager: '김명석', sido: '대전', region: '중구', lat: 36.3258, lng: 127.4214, system: 98, trip: 113 },
+                    { id: 30, group: '대전', rotation: '김대환', manager: '김명석', sido: '전북', region: '무주군', lat: 36.0068, lng: 127.6608, system: 33, trip: 16 },
+                    { id: 31, group: '대전', rotation: '김대환', manager: '김명석', sido: '충남', region: '금산군', lat: 36.1088, lng: 127.4882, system: 25, trip: 10 },
+                    { id: 32, group: '대전', rotation: '김대환', manager: '김명석', sido: '충북', region: '보은군', lat: 36.4893, lng: 127.7295, system: 25, trip: 29 },
+                    { id: 33, group: '대전', rotation: '김대환', manager: '김명석', sido: '충북', region: '영동군', lat: 36.1750, lng: 127.7834, system: 16, trip: 12 },
+                    { id: 34, group: '대전', rotation: '김대환', manager: '김명석', sido: '충북', region: '옥천군', lat: 36.3063, lng: 127.5714, system: 46, trip: 35 }
+                ]
+            }
+        };
 
         let activeCenterKey = localStorage.getItem('active_center_key_v1') || 'gwangju';
         let cfg = CENTER_CONFIGS[activeCenterKey === 'cs3' ? 'gwangju' : activeCenterKey];
@@ -926,8 +935,18 @@ defaultData: [
         let currentPptSlideIndex = 0;
         let cs3SortKey = 'annualTrip';
 
+        function applyStoredMeta(c) {
+            const meta = JSON.parse(localStorage.getItem(`${c.storageDataKey}_meta`));
+            if (meta) {
+                if (meta.tripMetricLabel) c.tripMetricLabel = meta.tripMetricLabel;
+                if (meta.shortTripLabel) c.shortTripLabel = meta.shortTripLabel;
+                if (meta.annualFactor) c.annualFactor = meta.annualFactor;
+            }
+        }
+
         function getCenterStoredSnapshot(cKey) {
             const c = CENTER_CONFIGS[cKey];
+            applyStoredMeta(c);
             const data = JSON.parse(localStorage.getItem(c.storageDataKey)) || JSON.parse(JSON.stringify(c.defaultData));
             const colors = JSON.parse(localStorage.getItem(c.storageColorKey)) || { ...c.defaultGroupColors };
             return { cfg: c, data, colors };
@@ -963,6 +982,7 @@ defaultData: [
             }
 
             cfg = CENTER_CONFIGS[centerKey];
+            applyStoredMeta(cfg);
             tableData = JSON.parse(localStorage.getItem(cfg.storageDataKey)) || JSON.parse(JSON.stringify(cfg.defaultData));
             groupColors = JSON.parse(localStorage.getItem(cfg.storageColorKey)) || { ...cfg.defaultGroupColors };
             savedSlots = JSON.parse(localStorage.getItem(cfg.storageSlotsKey)) || [];
@@ -1017,7 +1037,7 @@ defaultData: [
             const { cfg: c, data, colors } = getCenterStoredSnapshot(cKey);
             const totalSys = data.reduce((s, d) => s + Number(d.system), 0);
             const rawTrip = data.reduce((s, d) => s + Number(d.trip), 0);
-            const annualTrip = rawTrip * c.annualFactor;
+            const annualTrip = Math.round(rawTrip * c.annualFactor);
             const managersSet = new Set(data.map(d => d.manager));
             const mgrCount = managersSet.size || 1;
 
@@ -1035,7 +1055,7 @@ defaultData: [
                 }
                 sectorMap[item.group].system += Number(item.system);
                 sectorMap[item.group].rawTrip += Number(item.trip);
-                sectorMap[item.group].annualTrip += Number(item.trip) * c.annualFactor;
+                sectorMap[item.group].annualTrip += Math.round(Number(item.trip) * c.annualFactor);
                 sectorMap[item.group].managers.add(item.manager);
             });
 
@@ -1066,7 +1086,7 @@ defaultData: [
                 mgrMap[key].regions.push(`${item.region}(${item.trip})`);
                 mgrMap[key].system += Number(item.system);
                 mgrMap[key].rawTrip += Number(item.trip);
-                mgrMap[key].annualTrip += Number(item.trip) * c.annualFactor;
+                mgrMap[key].annualTrip += Math.round(Number(item.trip) * c.annualFactor);
             });
 
             const managers = Object.values(mgrMap).map(m => ({
@@ -1112,7 +1132,7 @@ defaultData: [
                     '관할 구역 수': gj.regionCount,
                     'SYSTEM 합계': gj.totalSys,
                     '인당 SYSTEM': gj.sysPerMgr,
-                    '기준 출장건수(원본)': `${gj.rawTrip} (상반기)`,
+                    '기준 출장건수(원본)': `${gj.rawTrip} (${gj.cfg.shortTripLabel})`,
                     '연간환산 출장건수': gj.annualTrip,
                     '센터 일평균 D-Avg': Number(gj.dailyDAvg),
                     '인당 일평균 D-Avg': Number(gj.dailyDAvgPerMgr)
@@ -1124,7 +1144,7 @@ defaultData: [
                     '관할 구역 수': dj.regionCount,
                     'SYSTEM 합계': dj.totalSys,
                     '인당 SYSTEM': dj.sysPerMgr,
-                    '기준 출장건수(원본)': `${dj.rawTrip} (25Y)`,
+                    '기준 출장건수(원본)': `${dj.rawTrip} (${dj.cfg.shortTripLabel})`,
                     '연간환산 출장건수': dj.annualTrip,
                     '센터 일평균 D-Avg': Number(dj.dailyDAvg),
                     '인당 일평균 D-Avg': Number(dj.dailyDAvgPerMgr)
@@ -1197,9 +1217,9 @@ defaultData: [
                             <div style="font-size:11px; color:#0f766e; font-weight:bold;">인당 ${st.sysPerMgr.toLocaleString()}대</div>
                         </div>
                         <div class="cs3-m-box">
-                            <small>${st.cfg.key === 'gwangju' ? '25Y 상반기 출장' : '25Y 연간 출장'}</small>
+                            <small>${st.cfg.tripMetricLabel}</small>
                             <strong>${st.rawTrip.toLocaleString()}건</strong>
-                            <div style="font-size:11px; color:#64748b;">${st.cfg.key === 'gwangju' ? `연환산 ${st.annualTrip.toLocaleString()}건` : '연간 기준'}</div>
+                            <div style="font-size:11px; color:#64748b;">${st.cfg.annualFactor !== 1 ? `연환산 ${st.annualTrip.toLocaleString()}건` : '연간 기준'}</div>
                         </div>
                         <div class="cs3-m-box">
                             <small>센터 일평균 D-Avg</small>
@@ -1214,7 +1234,7 @@ defaultData: [
                     </div>
                     <div class="cs3-sector-bars">
                         <div style="font-size:12px; font-weight:800; color:#334155; margin-bottom:2px;">
-                            📊 섹터별 연간 환산 출장 부하 분포 (${st.cfg.key === 'gwangju' ? '상반기×2 환산 기준' : '25Y 연간 기준'})
+                            📊 섹터별 연간 환산 출장 부하 분포 (${st.cfg.tripMetricLabel} × ${st.cfg.annualFactor})
                         </div>
                         ${st.sectors.map(sec => {
                             const pct = Math.round((sec.annualTrip / maxSectorAnnualTrip) * 100);
@@ -1241,7 +1261,7 @@ defaultData: [
                 <div class="cs3-top-banner">
                     <div>
                         <h2>📊 CS3팀 전체 센터(광주 · 대전) 인원 · SYSTEM · 출장 부하 통합 비교</h2>
-                        <p>광주센터(상반기×2 연환산)와 대전센터(25Y 연간)의 현재 배정 상태를 실시간으로 합산·비교합니다.</p>
+                        <p>광주센터(${gj.cfg.tripMetricLabel})와 대전센터(${dj.cfg.tripMetricLabel})의 현재 배정 상태를 실시간으로 합산·비교합니다.</p>
                     </div>
                     <div class="cs3-total-kpis">
                         <div class="cs3-kpi-pill"><span>CS3팀 총 인원 / 구역</span><strong>${totalMgrs}명 / ${totalRegions}개</strong></div>
@@ -1277,7 +1297,7 @@ defaultData: [
                                     <th style="width:90px;">Rotation</th>
                                     <th style="width:65px;">구역 수</th>
                                     <th style="width:90px;">SYSTEM</th>
-                                    <th style="width:105px;">원본 출장</th>
+                                    <th style="width:115px;">원본 출장</th>
                                     <th style="width:135px;">연간환산 출장</th>
                                     <th style="width:85px;">일평균 D-Avg</th>
                                     <th>관할 구역 목록</th>
@@ -1289,6 +1309,7 @@ defaultData: [
                                     const rankClass = rank <= 3 ? `rank-${rank}` : '';
                                     const pillClass = m.centerKey === 'gwangju' ? 'gj' : 'dj';
                                     const pct = Math.round((m.annualTrip / maxMgrAnnualTrip) * 100);
+                                    const mCfg = CENTER_CONFIGS[m.centerKey];
                                     return `
                                         <tr>
                                             <td><span class="rank-badge ${rankClass}">${rank}</span></td>
@@ -1298,7 +1319,7 @@ defaultData: [
                                             <td style="color:#475569;">${m.rotationLabel}</td>
                                             <td>${m.count}개</td>
                                             <td><b>${m.system.toLocaleString()}</b></td>
-                                            <td>${m.rawTrip.toLocaleString()} <small style="color:#64748b;">(${m.centerKey==='gwangju'?'상반기':'연간'})</small></td>
+                                            <td>${m.rawTrip.toLocaleString()} <small style="color:#64748b;">(${mCfg.shortTripLabel})</small></td>
                                             <td>
                                                 <b style="color:#b91c1c;">${m.annualTrip.toLocaleString()}</b>
                                                 <div class="bar-bg"><div class="bar-fill" style="width:${pct}%; background:${m.centerKey==='gwangju'?'#0d9488':'#2563eb'};"></div></div>
@@ -2029,268 +2050,268 @@ defaultData: [
             alert(`✅ [${oldMgr}] 담당자의 ${count}개 지역이 [${newMgr}] 담당자로 일괄 변경되었습니다.`);
         }
 
-/**
- * 광주센터 행정구역 매핑 규칙
- */
-function resolveGwangjuRegion(r1, r2, r3, r4) {
-    if (!r2) return '';
-    if (r2 === '보성군' && (r3.includes('벌교') || r4.includes('벌교'))) return '벌교';
-    return r2;
-}
-
-/**
- * 대전센터 행정구역 매핑 규칙 (2027 재편성 34개 구역 기준)
- */
-function resolveDaejeonRegion(r1, r2, r3, r4) {
-    if (r2 === '이천시' && r3.includes('장호원')) return '장호원읍';
-    if (r2 === '당진군') return '당진시';
-    if (r1 === '세종') return '세종';
-
-    // 청주시는 4개 구(상당구, 서원구, 흥덕구, 청원구)로 분리
-    if (r2 === '청주시') {
-        if (r3.includes('상당구')) return '상당구';
-        if (r3.includes('서원구')) return '서원구';
-        if (r3.includes('흥덕구')) return '흥덕구';
-        if (r3.includes('청원구')) return '청원구';
-    }
-
-    // 대전광역시는 5개 자치구(서구, 유성구, 대덕구, 동구, 중구) 그대로 사용
-    return r2;
-}
-
-/**
- * 시트 헤더 및 파일명에서 연도·누적 개월 수 자동 감지 (기본값: 2026년 1~10월, 계수 1.2)
- */
-function detectPeriodMetadata(fileName, rows) {
-    const headerSample = (rows || [])
-        .slice(0, 3)
-        .map(r => (Array.isArray(r) ? r.join(' ') : ''))
-        .join(' ');
-    const searchTarget = `${fileName || ''} ${headerSample}`;
-
-    const yearMatch = searchTarget.match(/20(\d{2})/);
-    const shortYear = yearMatch ? yearMatch[1] : '26';
-    const fullYear = yearMatch ? `20${yearMatch[1]}` : '2026';
-
-    const dateRangeMatch = searchTarget.match(/20\d{2}\.\s*0?1\.\s*0?1\s*[~\-]\s*20\d{2}\.\s*(1[0-2]|0?[1-9])\./);
-    const monthRangeMatch = searchTarget.match(/0?1\s*[~\-]\s*(1[0-2]|[1-9])\s*월/);
-    const endMonth = dateRangeMatch
-        ? parseInt(dateRangeMatch[1], 10)
-        : (monthRangeMatch ? parseInt(monthRangeMatch[1], 10) : 10);
-
-    return {
-        tripMetricLabel: `${shortYear}Y(1~${endMonth}월) 출장`,
-        shortTripLabel: `${shortYear}Y 출장`,
-        annualFactor: Number((12 / endMonth).toFixed(4)),
-        periodText: `${fullYear}.1~${endMonth}월`
-    };
-}
-
-/**
- * 엑셀 업로드 메인 핸들러
- */
-function handleExcelUpload(event) {
-    const inputEl = event.target;
-    const file = inputEl.files && inputEl.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-
-    reader.onerror = function () {
-        alert('엑셀 파일을 읽는 중 오류가 발생했습니다.');
-        inputEl.value = '';
-    };
-
-    reader.onload = function (e) {
-        try {
-            const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, { type: 'array' });
-
-            // =========================================================================
-            // 1. '2026년 지역별 출장 발생(송부용).xlsx' (TABLE 시트 - 읍면동 로우 집계형)
-            // =========================================================================
-            if (workbook.SheetNames.includes('TABLE')) {
-                const sheet = workbook.Sheets['TABLE'];
-                const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-
-                const agg = { gwangju: {}, daejeon: {} };
-                const addSum = (cKey, regionKey, sys, trip) => {
-                    if (!regionKey) return;
-                    if (!agg[cKey][regionKey]) agg[cKey][regionKey] = { system: 0, trip: 0 };
-                    agg[cKey][regionKey].system += sys;
-                    agg[cKey][regionKey].trip += trip;
-                };
-
-                for (let r = 3; r < rows.length; r++) {
-                    const row = rows[r];
-                    if (!row || !row[1]) continue;
-
-                    const centerName = String(row[1] || '').trim(); // B열: 센터
-                    const r1 = String(row[2] || '').trim();         // C열: 지역_1 (시도)
-                    const r2 = String(row[3] || '').trim();         // D열: 지역_2 (시군구)
-                    const r3 = String(row[4] || '').trim();         // E열: 지역_3 (읍면동/구)
-                    const r4 = String(row[5] || '').trim();         // F열: 지역_4 (리/읍면)
-                    const sysVal = parseInt(String(row[8] || '0').replace(/,/g, ''), 10) || 0;    // I열: SYSTEM 합계
-                    const tripVal = parseInt(String(row[16] || '0').replace(/,/g, ''), 10) || 0;  // Q열: 출장 합계
-
-                    if (centerName === '광주센터') {
-                        const mapped = resolveGwangjuRegion(r1, r2, r3, r4);
-                        addSum('gwangju', mapped, sysVal, tripVal);
-                    } else if (centerName === '대전센터' || (r2 === '이천시' && r3.includes('장호원'))) {
-                        // 경기 이천시 장호원읍은 엑셀 상 서울센터로 분류되어 있으나 대전센터(충북 그룹) 관할로 합산
-                        const mapped = resolveDaejeonRegion(r1, r2, r3, r4);
-                        addSum('daejeon', mapped, sysVal, tripVal);
-                    }
-                }
-
-                const periodMeta = detectPeriodMetadata(file.name, rows);
-                const stats = {
-                    gwangju: { updated: 0, sysTotal: 0, tripTotal: 0 },
-                    daejeon: { updated: 0, sysTotal: 0, tripTotal: 0 }
-                };
-                const unmappedLogs = [];
-
-                ['gwangju', 'daejeon'].forEach(cKey => {
-                    const cCfg = CENTER_CONFIGS[cKey];
-                    if (!cCfg) return;
-
-                    const targetList = (activeCenterKey === cKey)
-                        ? tableData
-                        : (JSON.parse(localStorage.getItem(cCfg.storageDataKey)) || JSON.parse(JSON.stringify(cCfg.defaultData)));
-
-                    const matchedRegions = new Set();
-
-                    targetList.forEach(item => {
-                        const found = agg[cKey][item.region];
-                        if (found) {
-                            item.system = found.system;
-                            item.trip = found.trip;
-                            matchedRegions.add(item.region);
-                            stats[cKey].updated++;
-                            stats[cKey].sysTotal += found.system;
-                            stats[cKey].tripTotal += found.trip;
-                        } else {
-                            item.system = 0;
-                            item.trip = 0;
-                        }
-                    });
-
-                    const unmapped = Object.keys(agg[cKey]).filter(k => !matchedRegions.has(k));
-                    if (unmapped.length > 0) {
-                        const unmappedSummary = unmapped
-                            .map(k => `${k}(Sys ${agg[cKey][k].system}/출장 ${agg[cKey][k].trip})`)
-                            .join(', ');
-                        unmappedLogs.push(`• ${cCfg.name} 미매핑(${unmapped.length}건): ${unmappedSummary}`);
-                    }
-
-                    cCfg.tripMetricLabel = periodMeta.tripMetricLabel;
-                    cCfg.shortTripLabel = periodMeta.shortTripLabel;
-                    cCfg.annualFactor = periodMeta.annualFactor;
-
-                    localStorage.setItem(cCfg.storageDataKey, JSON.stringify(targetList));
-                    localStorage.setItem(`${cCfg.storageDataKey}_meta`, JSON.stringify(periodMeta));
-                });
-
-                const activeCfg = CENTER_CONFIGS[activeCenterKey];
-                if (activeCenterKey === 'cs3') {
-                    renderCs3SummaryView();
-                } else if (activeCfg) {
-                    const cardLabelEl = document.getElementById('tripCardLabel');
-                    const colHeaderEl = document.getElementById('tripColHeader');
-                    if (cardLabelEl) cardLabelEl.innerText = `${activeCfg.shortTripLabel} 합계`;
-                    if (colHeaderEl) colHeaderEl.innerText = activeCfg.shortTripLabel;
-                    persistState(`${periodMeta.periodText} 반영됨`);
-                    filterData();
-                }
-
-                const unmappedNotice = unmappedLogs.length > 0
-                    ? `\n\nℹ️ 기본 구역 목록 외 별도 권역 데이터:\n${unmappedLogs.join('\n')}`
-                    : '';
-
-                alert(
-                    `✅ [${periodMeta.periodText} 지역별 출장 발생] 데이터 반영 완료!\n` +
-                    `• 광주센터: ${stats.gwangju.updated}개 구역 (System ${stats.gwangju.sysTotal.toLocaleString()} / 출장 ${stats.gwangju.tripTotal.toLocaleString()}건)\n` +
-                    `• 대전센터: ${stats.daejeon.updated}개 구역 (System ${stats.daejeon.sysTotal.toLocaleString()} / 출장 ${stats.daejeon.tripTotal.toLocaleString()}건)` +
-                    unmappedNotice
-                );
-                return;
-            }
-
-            // =========================================================================
-            // 2. 일반 요약표 / 내보내기 엑셀 양식 폴백 처리
-            // =========================================================================
-            const activeCfg = CENTER_CONFIGS[activeCenterKey] || (typeof cfg !== 'undefined' ? cfg : { name: '현재 센터' });
-            let updatedCount = 0;
-            const updatedIds = new Set();
-
-            workbook.SheetNames.forEach(sheetName => {
-                const sheet = workbook.Sheets[sheetName];
-                const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-                if (!rows || rows.length === 0) return;
-
-                let headerRowIdx = -1;
-                let colRegion = -1;
-                let colSys = -1;
-                let colTrip = -1;
-
-                for (let r = 0; r < Math.min(rows.length, 15); r++) {
-                    const row = rows[r];
-                    if (!row) continue;
-                    row.forEach((cell, cIdx) => {
-                        const text = String(cell || '').replace(/\s+/g, '').toLowerCase();
-                        if (text.includes('지역구분') || text === '지역' || text === '지역명' || text === '시군구') {
-                            colRegion = cIdx;
-                            headerRowIdx = r;
-                        } else if (text === 'system' || text === 'sys' || text.includes('시스템')) {
-                            colSys = cIdx;
-                        } else if (text.includes('출장') && !text.includes('d-avg') && !text.includes('평균')) {
-                            colTrip = cIdx;
-                        }
-                    });
-                    if (colRegion !== -1 && colSys !== -1 && colTrip !== -1) break;
-                }
-
-                const startRow = headerRowIdx !== -1 ? headerRowIdx + 1 : 0;
-                for (let r = startRow; r < rows.length; r++) {
-                    const row = rows[r];
-                    if (!row || row.length < 3) continue;
-
-                    const rName = colRegion !== -1 ? String(row[colRegion] || '').trim() : '';
-                    const sysVal = colSys !== -1 ? parseInt(String(row[colSys] || '').replace(/,/g, ''), 10) : NaN;
-                    const tripVal = colTrip !== -1 ? parseInt(String(row[colTrip] || '').replace(/,/g, ''), 10) : NaN;
-
-                    if (rName && !isNaN(sysVal) && !isNaN(tripVal)) {
-                        const normalizedTarget = rName.replace(/\s+/g, '');
-                        const matched = tableData.find(
-                            d => !updatedIds.has(d.id) && d.region.replace(/\s+/g, '') === normalizedTarget
-                        );
-                        if (matched) {
-                            matched.system = sysVal;
-                            matched.trip = tripVal;
-                            updatedIds.add(matched.id);
-                            updatedCount++;
-                        }
-                    }
-                }
-            });
-
-            if (updatedCount > 0) {
-                persistState('엑셀 반영 저장됨');
-                filterData();
-                alert(`✅ 엑셀 파일에서 ${activeCfg.name} ${updatedCount}개 구역이 업데이트되었습니다!`);
-            } else {
-                alert(`❌ 일치하는 ${activeCfg.name} 지역명과 수치 열을 찾지 못했습니다.`);
-            }
-        } catch (err) {
-            console.error('[handleExcelUpload 오류]', err);
-            alert('엑셀 파일을 처리하는 중 오류가 발생했습니다.');
-        } finally {
-            inputEl.value = '';
+        /**
+         * 광주센터 행정구역 매핑 규칙
+         */
+        function resolveGwangjuRegion(r1, r2, r3, r4) {
+            if (!r2) return '';
+            if (r2 === '보성군' && (r3.includes('벌교') || r4.includes('벌교'))) return '벌교';
+            return r2;
         }
-    };
 
-    reader.readAsArrayBuffer(file);
-}
+        /**
+         * 대전센터 행정구역 매핑 규칙 (2027 재편성 34개 구역 기준)
+         */
+        function resolveDaejeonRegion(r1, r2, r3, r4) {
+            if (r2 === '이천시' && r3.includes('장호원')) return '장호원읍';
+            if (r2 === '당진군') return '당진시';
+            if (r1 === '세종') return '세종';
+
+            // 청주시는 4개 구(상당구, 서원구, 흥덕구, 청원구)로 분리
+            if (r2 === '청주시') {
+                if (r3.includes('상당구')) return '상당구';
+                if (r3.includes('서원구')) return '서원구';
+                if (r3.includes('흥덕구')) return '흥덕구';
+                if (r3.includes('청원구')) return '청원구';
+            }
+
+            // 대전광역시는 5개 자치구(서구, 유성구, 대덕구, 동구, 중구) 그대로 사용
+            return r2;
+        }
+
+        /**
+         * 시트 헤더 및 파일명에서 연도·누적 개월 수 자동 감지 (기본값: 2026년 1~10월, 계수 1.2)
+         */
+        function detectPeriodMetadata(fileName, rows) {
+            const headerSample = (rows || [])
+                .slice(0, 3)
+                .map(r => (Array.isArray(r) ? r.join(' ') : ''))
+                .join(' ');
+            const searchTarget = `${fileName || ''} ${headerSample}`;
+
+            const yearMatch = searchTarget.match(/20(\d{2})/);
+            const shortYear = yearMatch ? yearMatch[1] : '26';
+            const fullYear = yearMatch ? `20${yearMatch[1]}` : '2026';
+
+            const dateRangeMatch = searchTarget.match(/20\d{2}\.\s*0?1\.\s*0?1\s*[~\-]\s*20\d{2}\.\s*(1[0-2]|0?[1-9])\./);
+            const monthRangeMatch = searchTarget.match(/0?1\s*[~\-]\s*(1[0-2]|[1-9])\s*월/);
+            const endMonth = dateRangeMatch
+                ? parseInt(dateRangeMatch[1], 10)
+                : (monthRangeMatch ? parseInt(monthRangeMatch[1], 10) : 10);
+
+            return {
+                tripMetricLabel: `${shortYear}Y(1~${endMonth}월) 출장`,
+                shortTripLabel: `${shortYear}Y 출장`,
+                annualFactor: Number((12 / endMonth).toFixed(4)),
+                periodText: `${fullYear}.1~${endMonth}월`
+            };
+        }
+
+        /**
+         * 엑셀 업로드 메인 핸들러
+         */
+        function handleExcelUpload(event) {
+            const inputEl = event.target;
+            const file = inputEl.files && inputEl.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+
+            reader.onerror = function () {
+                alert('엑셀 파일을 읽는 중 오류가 발생했습니다.');
+                inputEl.value = '';
+            };
+
+            reader.onload = function (e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+
+                    // =========================================================================
+                    // 1. '2026년 지역별 출장 발생(송부용).xlsx' (TABLE 시트 - 읍면동 로우 집계형)
+                    // =========================================================================
+                    if (workbook.SheetNames.includes('TABLE')) {
+                        const sheet = workbook.Sheets['TABLE'];
+                        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+                        const agg = { gwangju: {}, daejeon: {} };
+                        const addSum = (cKey, regionKey, sys, trip) => {
+                            if (!regionKey) return;
+                            if (!agg[cKey][regionKey]) agg[cKey][regionKey] = { system: 0, trip: 0 };
+                            agg[cKey][regionKey].system += sys;
+                            agg[cKey][regionKey].trip += trip;
+                        };
+
+                        for (let r = 3; r < rows.length; r++) {
+                            const row = rows[r];
+                            if (!row || !row[1]) continue;
+
+                            const centerName = String(row[1] || '').trim(); // B열: 센터
+                            const r1 = String(row[2] || '').trim();         // C열: 지역_1 (시도)
+                            const r2 = String(row[3] || '').trim();         // D열: 지역_2 (시군구)
+                            const r3 = String(row[4] || '').trim();         // E열: 지역_3 (읍면동/구)
+                            const r4 = String(row[5] || '').trim();         // F열: 지역_4 (리/읍면)
+                            const sysVal = parseInt(String(row[8] || '0').replace(/,/g, ''), 10) || 0;    // I열: SYSTEM 합계
+                            const tripVal = parseInt(String(row[16] || '0').replace(/,/g, ''), 10) || 0;  // Q열: 출장 합계
+
+                            if (centerName === '광주센터') {
+                                const mapped = resolveGwangjuRegion(r1, r2, r3, r4);
+                                addSum('gwangju', mapped, sysVal, tripVal);
+                            } else if (centerName === '대전센터' || (r2 === '이천시' && r3.includes('장호원'))) {
+                                const mapped = resolveDaejeonRegion(r1, r2, r3, r4);
+                                addSum('daejeon', mapped, sysVal, tripVal);
+                            }
+                        }
+
+                        const periodMeta = detectPeriodMetadata(file.name, rows);
+                        const stats = {
+                            gwangju: { updated: 0, sysTotal: 0, tripTotal: 0 },
+                            daejeon: { updated: 0, sysTotal: 0, tripTotal: 0 }
+                        };
+                        const unmappedLogs = [];
+
+                        ['gwangju', 'daejeon'].forEach(cKey => {
+                            const cCfg = CENTER_CONFIGS[cKey];
+                            if (!cCfg) return;
+
+                            const targetList = (activeCenterKey === cKey)
+                                ? tableData
+                                : (JSON.parse(localStorage.getItem(cCfg.storageDataKey)) || JSON.parse(JSON.stringify(cCfg.defaultData)));
+
+                            const matchedRegions = new Set();
+
+                            targetList.forEach(item => {
+                                const found = agg[cKey][item.region];
+                                if (found) {
+                                    item.system = found.system;
+                                    item.trip = found.trip;
+                                    matchedRegions.add(item.region);
+                                    stats[cKey].updated++;
+                                    stats[cKey].sysTotal += found.system;
+                                    stats[cKey].tripTotal += found.trip;
+                                } else {
+                                    item.system = 0;
+                                    item.trip = 0;
+                                }
+                            });
+
+                            const unmapped = Object.keys(agg[cKey]).filter(k => !matchedRegions.has(k));
+                            if (unmapped.length > 0) {
+                                const unmappedSummary = unmapped
+                                    .map(k => `${k}(Sys ${agg[cKey][k].system}/출장 ${agg[cKey][k].trip})`)
+                                    .join(', ');
+                                unmappedLogs.push(`• ${cCfg.name} 미매핑(${unmapped.length}건): ${unmappedSummary}`);
+                            }
+
+                            cCfg.tripMetricLabel = periodMeta.tripMetricLabel;
+                            cCfg.shortTripLabel = periodMeta.shortTripLabel;
+                            cCfg.annualFactor = periodMeta.annualFactor;
+
+                            localStorage.setItem(cCfg.storageDataKey, JSON.stringify(targetList));
+                            localStorage.setItem(`${cCfg.storageDataKey}_meta`, JSON.stringify(periodMeta));
+                        });
+
+                        const activeCfg = CENTER_CONFIGS[activeCenterKey];
+                        if (activeCenterKey === 'cs3') {
+                            renderCs3SummaryView();
+                        } else if (activeCfg) {
+                            const cardLabelEl = document.getElementById('tripCardLabel');
+                            const colHeaderEl = document.getElementById('tripColHeader');
+                            if (cardLabelEl) cardLabelEl.innerText = `${activeCfg.shortTripLabel} 합계`;
+                            if (colHeaderEl) colHeaderEl.innerText = activeCfg.shortTripLabel;
+                            persistState(`${periodMeta.periodText} 반영됨`);
+                            filterData();
+                        }
+
+                        const unmappedNotice = unmappedLogs.length > 0
+                            ? `\n\nℹ️ 기본 구역 목록 외 별도 권역 데이터:\n${unmappedLogs.join('\n')}`
+                            : '';
+
+                        alert(
+                            `✅ [${periodMeta.periodText} 지역별 출장 발생] 데이터 반영 완료!\n` +
+                            `• 광주센터: ${stats.gwangju.updated}개 구역 (System ${stats.gwangju.sysTotal.toLocaleString()} / 출장 ${stats.gwangju.tripTotal.toLocaleString()}건)\n` +
+                            `• 대전센터: ${stats.daejeon.updated}개 구역 (System ${stats.daejeon.sysTotal.toLocaleString()} / 출장 ${stats.daejeon.tripTotal.toLocaleString()}건)` +
+                            unmappedNotice
+                        );
+                        return;
+                    }
+
+                    // =========================================================================
+                    // 2. 일반 요약표 / 내보내기 엑셀 양식 폴백 처리
+                    // =========================================================================
+                    const activeCfg = CENTER_CONFIGS[activeCenterKey] || cfg;
+                    let updatedCount = 0;
+                    const updatedIds = new Set();
+
+                    workbook.SheetNames.forEach(sheetName => {
+                        const sheet = workbook.Sheets[sheetName];
+                        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+                        if (!rows || rows.length === 0) return;
+
+                        let headerRowIdx = -1;
+                        let colRegion = -1;
+                        let colSys = -1;
+                        let colTrip = -1;
+
+                        for (let r = 0; r < Math.min(rows.length, 15); r++) {
+                            const row = rows[r];
+                            if (!row) continue;
+                            row.forEach((cell, cIdx) => {
+                                const text = String(cell || '').replace(/\s+/g, '').toLowerCase();
+                                if (text.includes('지역구분') || text === '지역' || text === '지역명' || text === '시군구') {
+                                    colRegion = cIdx;
+                                    headerRowIdx = r;
+                                } else if (text === 'system' || text === 'sys' || text.includes('시스템')) {
+                                    colSys = cIdx;
+                                } else if (text.includes('출장') && !text.includes('d-avg') && !text.includes('평균')) {
+                                    colTrip = cIdx;
+                                }
+                            });
+                            if (colRegion !== -1 && colSys !== -1 && colTrip !== -1) break;
+                        }
+
+                        const startRow = headerRowIdx !== -1 ? headerRowIdx + 1 : 0;
+                        for (let r = startRow; r < rows.length; r++) {
+                            const row = rows[r];
+                            if (!row || row.length < 3) continue;
+
+                            const rName = colRegion !== -1 ? String(row[colRegion] || '').trim() : '';
+                            const sysVal = colSys !== -1 ? parseInt(String(row[colSys] || '').replace(/,/g, ''), 10) : NaN;
+                            const tripVal = colTrip !== -1 ? parseInt(String(row[colTrip] || '').replace(/,/g, ''), 10) : NaN;
+
+                            if (rName && !isNaN(sysVal) && !isNaN(tripVal)) {
+                                const normalizedTarget = rName.replace(/\s+/g, '');
+                                const matched = tableData.find(
+                                    d => !updatedIds.has(d.id) && d.region.replace(/\s+/g, '') === normalizedTarget
+                                );
+                                if (matched) {
+                                    matched.system = sysVal;
+                                    matched.trip = tripVal;
+                                    updatedIds.add(matched.id);
+                                    updatedCount++;
+                                }
+                            }
+                        }
+                    });
+
+                    if (updatedCount > 0) {
+                        persistState('엑셀 반영 저장됨');
+                        filterData();
+                        alert(`✅ 엑셀 파일에서 ${activeCfg.name} ${updatedCount}개 구역이 업데이트되었습니다!`);
+                    } else {
+                        alert(`❌ 일치하는 ${activeCfg.name} 지역명과 수치 열을 찾지 못했습니다.`);
+                    }
+                } catch (err) {
+                    console.error('[handleExcelUpload 오류]', err);
+                    alert('엑셀 파일을 처리하는 중 오류가 발생했습니다.');
+                } finally {
+                    inputEl.value = '';
+                }
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
         function exportToExcel() {
             const exportRows = tableData.map(item => ({
                 '그룹': item.group,
@@ -2347,7 +2368,7 @@ function handleExcelUpload(event) {
 
         // 1단계: 시·군·구 단위 매칭
         function findMatchingItemMuni(feature, dataList) {
-            const name = feature.properties.name;
+            const name = String(feature.properties.name || '');
             const code = String(feature.properties.code || '');
 
             if (activeCenterKey === 'gwangju') {
@@ -2356,74 +2377,38 @@ function handleExcelUpload(event) {
                     return name === item.region;
                 });
             } else {
-                // 대전센터: 세분화 구역(청주시 4개구, 대전 5개구, 천안 2개구, 세종) 정밀 매칭
-                if (code.startsWith('25')) {
-                    // 대전광역시 기본 구역 ('대전')
-                    return dataList.find(item => item.region === '대전');
-                }
-                if (code.startsWith('29')) {
-                    // 세종특별자치시 기본 구역 ('세종 조치원 제외')
-                    return dataList.find(item => item.region === '세종 조치원 제외');
-                }
+                // 대전광역시 5개 자치구
+                if (code === '25010') return dataList.find(item => item.region === '동구');
+                if (code === '25020') return dataList.find(item => item.region === '중구');
+                if (code === '25030') return dataList.find(item => item.region === '서구');
+                if (code === '25040') return dataList.find(item => item.region === '유성구');
+                if (code === '25050') return dataList.find(item => item.region === '대덕구');
+
+                // 세종특별자치시
+                if (code.startsWith('29')) return dataList.find(item => item.region === '세종');
+
+                // 청주시 4개 구
                 if (code === '33041') return dataList.find(item => item.region === '상당구');
                 if (code === '33042') return dataList.find(item => item.region === '서원구');
                 if (code === '33043') return dataList.find(item => item.region === '흥덕구');
-                if (code === '33044') return dataList.find(item => item.region === '청원구 오창, 북이 제외');
-                if (code.startsWith('3401')) {
-                    // 천안시 동남구(34011)·서북구(34012) 기본 '천안시'
-                    return dataList.find(item => item.region === '천안시');
-                }
+                if (code === '33044') return dataList.find(item => item.region === '청원구');
+
+                // 천안시 동남구(34011)·서북구(34012)
+                if (code.startsWith('3401')) return dataList.find(item => item.region === '천안시');
+
                 return dataList.find(item => name === item.region || name.startsWith(item.region));
             }
         }
 
-        // 2단계: 읍·면·동(Submunicipality) 정밀 예외 구역 오버레이 매칭 (대전·청주·천안·세종·경기장호원)
+        // 2단계: 읍·면·동 세부 경계 오버레이 매칭 (경기도 이천시 장호원읍)
         function findMatchingItemSub(feature, dataList) {
             if (activeCenterKey !== 'daejeon') return null;
             const name = String(feature.properties.name || '');
             const code = String(feature.properties.code || '');
 
-            // [청주시 청원구(33044)] 오창읍, 북이면 -> '청원구 오창, 북이' (충북 섹터)
-            if (code.startsWith('33044') && (name.includes('오창') || name.includes('북이'))) {
-                return dataList.find(item => item.region === '청원구 오창, 북이');
-            }
-            // [세종시(29)] 조치원읍 -> '세종 조치원' (청주2 섹터)
-            if (code.startsWith('29') && name.includes('조치원')) {
-                return dataList.find(item => item.region === '세종 조치원');
-            }
-            // [대전 유성구(25040)] 관평동 -> '대전 관평동' (청주2 섹터)
-            if (code.startsWith('25040') && name.includes('관평')) {
-                return dataList.find(item => item.region === '대전 관평동');
-            }
-            // [대전 유성구(25040)] 구즉동(둔곡동 관할) -> '대전 둔곡동' (세종 섹터)
-            if (code.startsWith('25040') && (name.includes('둔곡') || name.includes('구즉'))) {
-                return dataList.find(item => item.region === '대전 둔곡동');
-            }
-            // [대전 유성구(25040)] 신성동 -> '대전 신성동' (세종 섹터)
-            if (code.startsWith('25040') && name.includes('신성')) {
-                return dataList.find(item => item.region === '대전 신성동');
-            }
-            // [대전 대덕구(25050)] 신탄진동 -> '대전 신탄진' (청주2 섹터)
-            if (code.startsWith('25050') && name.includes('신탄진')) {
-                return dataList.find(item => item.region === '대전 신탄진');
-            }
-            // [대전 대덕구(25050)] 덕암동(상서동 관할) -> '대전 상서동' (청주2 섹터)
-            if (code.startsWith('25050') && (name.includes('상서') || name.includes('덕암'))) {
-                return dataList.find(item => item.region === '대전 상서동');
-            }
-            // [대전 서구(25030)] 관저1동, 관저2동 -> '관저동 외20' (대전2 섹터)
-            if (code.startsWith('25030') && name.includes('관저')) {
-                return dataList.find(item => item.region === '관저동 외20');
-            }
-            // [천안시 서북구(34012)] 성환읍·성거읍·직산읍·입장면·불당동(천안 북서부권) -> '천안 일부' (아산 섹터)
-            if (code.startsWith('34012') && (name.includes('성환') || name.includes('성거') || name.includes('직산') || name.includes('입장') || name.includes('불당'))) {
-                return dataList.find(item => item.region === '천안 일부');
-            }
-            // [경기도 이천시(31210)] 장호원읍 -> '장호원읍' (충북 섹터)
             if (code.startsWith('31210') && name.includes('장호원')) {
                 return dataList.find(item => item.region === '장호원읍');
             }
-
             return null;
         }
 
@@ -2485,7 +2470,7 @@ function handleExcelUpload(event) {
                 }).addTo(map);
             }
 
-            // 2. 읍·면·동 세부 경계 오버레이 레이어 (청주 오창·북이 / 세종 조치원 / 대전 관평·둔곡·신성·신탄진·상서·관저 / 천안 일부 / 이천 장호원)
+            // 2. 읍·면·동 세부 경계 오버레이 레이어 (경기 이천시 장호원읍)
             if (geoJsonSub && activeCenterKey === 'daejeon') {
                 subGeoLayer = L.geoJSON(geoJsonSub, {
                     filter: function(feature) {
@@ -2525,10 +2510,14 @@ function handleExcelUpload(event) {
 
             // 3. 거점 마커 및 상시 지역 라벨
             data.forEach(item => {
+                const lat = Number(item.lat);
+                const lng = Number(item.lng);
+                if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
                 const color = getGroupColor(item.group);
                 const dAvg = (item.trip / 365).toFixed(2);
 
-                const circleMarker = L.circleMarker([item.lat, item.lng], {
+                const circleMarker = L.circleMarker([lat, lng], {
                     radius: 4.5,
                     fillColor: color,
                     color: '#ffffff',
@@ -2669,7 +2658,11 @@ function handleExcelUpload(event) {
             renderMapLayers(data);
         }
 
-        function focusRegion(lat, lng) { if (map) { map.flyTo([lat, lng], 11, { duration: 0.8 }); } }
+        function focusRegion(lat, lng) {
+            if (map && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+                map.flyTo([Number(lat), Number(lng)], 11, { duration: 0.8 });
+            }
+        }
         function allowDrop(ev) { ev.preventDefault(); ev.currentTarget.classList.add('drag-over'); }
         function leaveDrop(ev) { ev.currentTarget.classList.remove('drag-over'); }
         function drag(ev, id) { ev.dataTransfer.setData("text/plain", id); }
@@ -2794,6 +2787,7 @@ function handleExcelUpload(event) {
             if (confirm(`모든 데이터와 조별 색상을 [${cfg.name}] 원본 상태로 되돌리시겠습니까?\n(저장 슬롯 목록과 다른 센터 데이터는 그대로 유지됩니다)`)) {
                 localStorage.removeItem(cfg.storageDataKey);
                 localStorage.removeItem(cfg.storageColorKey);
+                localStorage.removeItem(`${cfg.storageDataKey}_meta`);
                 tableData = JSON.parse(JSON.stringify(cfg.defaultData));
                 groupColors = { ...cfg.defaultGroupColors };
                 if (map) map.setView(cfg.mapCenter, cfg.mapZoom);

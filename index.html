@@ -861,76 +861,58 @@
                 defaultGroup: '대전',
                 defaultRotation: '신동승',
                 defaultManager: '김명석',
-                pptSubTitle: '전 섹터(충남·아산·천안·충북·청주·청주2·세종·대전·대전2) 담당 매니저 및 로테이션 배정 요약',
+                pptSubTitle: '전 섹터(충남·아산·천안·충북·청주·세종·대전) 담당 매니저 및 로테이션 배정 요약',
                 pptFooterNote: '지앤서비스 대전센터 | 지역별 출장 및 섹터 운영안 (자재·교육·조이마루: 황재환 / All Rotation: 박한종)',
                 majorThreshold: 300,
                 storageDataKey: 'daejeon_2026_map_v11',
                 storageColorKey: 'daejeon_2026_group_colors_v11',
                 storageSlotsKey: 'daejeon_2026_saved_slots_v11',
-                groupOrder: ['충남', '아산', '천안', '충북', '청주', '청주2', '세종', '대전', '대전2'],
+                groupOrder: ['충남', '아산', '천안', '충북', '청주', '세종', '대전'],
                 defaultGroupColors: {
                     '충남': '#e63946',
                     '아산': '#f77f00',
                     '천안': '#fcbf49',
                     '충북': '#2a9d8f',
                     '청주': '#0077b6',
-                    '청주2': '#4361ee',
                     '세종': '#7209b7',
                     '대전': '#d62828',
-                    '대전2': '#6d597a'
                 },
-                defaultData: [
-                    // 충남 (황재환 / 엄지석)
-                    { id: 1, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '태안군', lat: 36.7456, lng: 126.2979, system: 51, trip: 80 },
-                    { id: 2, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '서산시', lat: 36.7849, lng: 126.4503, system: 272, trip: 299 },
-                    { id: 3, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '당진시', lat: 36.8898, lng: 126.6459, system: 216, trip: 275 },
-                    { id: 4, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '홍성군', lat: 36.6013, lng: 126.6608, system: 74, trip: 104 },
-                    { id: 5, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '보령시', lat: 36.3335, lng: 126.6129, system: 112, trip: 93 },
-                    { id: 6, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '예산군', lat: 36.6824, lng: 126.8483, system: 36, trip: 13 },
-                    { id: 7, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '청양군', lat: 36.4591, lng: 126.8022, system: 6, trip: 5 },
-                    // 아산 (김명우 / 김학현)
-                    { id: 8, group: '아산', rotation: '김명우', manager: '김학현', sido: '충남', region: '아산시', lat: 36.7898, lng: 127.0018, system: 603, trip: 1108 },
-                    { id: 9, group: '아산', rotation: '김명우', manager: '김학현', sido: '충남', region: '천안 일부', lat: 36.8280, lng: 127.1180, system: 133, trip: 203 },
-                    // 천안 (김명우 / 김동우)
-                    { id: 10, group: '천안', rotation: '김명우', manager: '김동우', sido: '충남', region: '천안시', lat: 36.8151, lng: 127.1539, system: 790, trip: 1504 },
-                    // 충북 (이근석 / 유창화)
-                    { id: 11, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '진천군', lat: 36.8554, lng: 127.4355, system: 134, trip: 208 },
-                    { id: 12, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '음성군', lat: 36.9403, lng: 127.6905, system: 149, trip: 304 },
-                    { id: 13, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '증평군', lat: 36.7853, lng: 127.5814, system: 28, trip: 37 },
-                    { id: 14, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '충주시', lat: 36.9910, lng: 127.9259, system: 227, trip: 342 },
-                    { id: 15, group: '충북', rotation: '이근석', manager: '유창화', sido: '경기', region: '장호원읍', lat: 37.1145, lng: 127.6322, system: 34, trip: 50 },
-                    { id: 16, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '괴산군', lat: 36.8153, lng: 127.7866, system: 7, trip: 9 },
-                    { id: 17, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '청원구 오창, 북이', lat: 36.7150, lng: 127.4350, system: 60, trip: 160 },
-                    // 청주 (이근석 / 유승환)
-                    { id: 18, group: '청주', rotation: '이근석', manager: '유승환', sido: '충북', region: '상당구', lat: 36.6150, lng: 127.5250, system: 239, trip: 464 },
-                    { id: 19, group: '청주', rotation: '이근석', manager: '유승환', sido: '충북', region: '서원구', lat: 36.5850, lng: 127.4550, system: 306, trip: 506 },
-                    { id: 20, group: '청주', rotation: '이근석', manager: '유승환', sido: '충북', region: '청원구 오창, 북이 제외', lat: 36.6550, lng: 127.4950, system: 210, trip: 425 },
-                    // 청주2 (박한종 / 이근석)
-                    { id: 21, group: '청주2', rotation: '박한종', manager: '이근석', sido: '충북', region: '흥덕구', lat: 36.6350, lng: 127.4150, system: 459, trip: 830 },
-                    { id: 22, group: '청주2', rotation: '박한종', manager: '이근석', sido: '충북', region: '보은군', lat: 36.4894, lng: 127.7295, system: 31, trip: 27 },
-                    { id: 23, group: '청주2', rotation: '박한종', manager: '이근석', sido: '대전', region: '대전 관평동', lat: 36.4250, lng: 127.3920, system: 33, trip: 34 },
-                    { id: 24, group: '청주2', rotation: '박한종', manager: '이근석', sido: '대전', region: '대전 신탄진', lat: 36.4480, lng: 127.4310, system: 6, trip: 11 },
-                    { id: 25, group: '청주2', rotation: '박한종', manager: '이근석', sido: '대전', region: '대전 상서동', lat: 36.4320, lng: 127.4180, system: 10, trip: 21 },
-                    { id: 26, group: '청주2', rotation: '박한종', manager: '이근석', sido: '세종', region: '세종 조치원', lat: 36.6012, lng: 127.2985, system: 30, trip: 63 },
-                    // 세종 (신동승 / 이선학)
-                    { id: 27, group: '세종', rotation: '신동승', manager: '이선학', sido: '세종', region: '세종 조치원 제외', lat: 36.4801, lng: 127.2890, system: 401, trip: 742 },
-                    { id: 28, group: '세종', rotation: '신동승', manager: '이선학', sido: '충남', region: '계룡시', lat: 36.2746, lng: 127.2486, system: 27, trip: 47 },
-                    { id: 29, group: '세종', rotation: '신동승', manager: '이선학', sido: '충남', region: '공주시', lat: 36.4465, lng: 127.1190, system: 50, trip: 83 },
-                    { id: 30, group: '세종', rotation: '신동승', manager: '이선학', sido: '충남', region: '논산시', lat: 36.1872, lng: 127.0987, system: 90, trip: 154 },
-                    { id: 31, group: '세종', rotation: '신동승', manager: '이선학', sido: '충남', region: '부여군', lat: 36.2757, lng: 126.9098, system: 60, trip: 73 },
-                    { id: 32, group: '세종', rotation: '신동승', manager: '이선학', sido: '대전', region: '대전 둔곡동', lat: 36.4420, lng: 127.3650, system: 5, trip: 3 },
-                    { id: 33, group: '세종', rotation: '신동승', manager: '이선학', sido: '대전', region: '대전 신성동', lat: 36.3880, lng: 127.3520, system: 11, trip: 47 },
-                    // 대전 (신동승 / 김명석)
-                    { id: 34, group: '대전', rotation: '신동승', manager: '김명석', sido: '대전', region: '대전', lat: 36.3504, lng: 127.3845, system: 836, trip: 1102 },
-                    { id: 35, group: '대전', rotation: '신동승', manager: '김명석', sido: '전북', region: '전북 무주군', lat: 36.0068, lng: 127.6608, system: 25, trip: 23 },
-                    { id: 36, group: '대전', rotation: '신동승', manager: '김명석', sido: '충남', region: '금산군', lat: 36.1088, lng: 127.4882, system: 19, trip: 8 },
-                    { id: 37, group: '대전', rotation: '신동승', manager: '김명석', sido: '충북', region: '영동군', lat: 36.1750, lng: 127.7834, system: 14, trip: 17 },
-                    { id: 38, group: '대전', rotation: '신동승', manager: '김명석', sido: '충북', region: '옥천군', lat: 36.3063, lng: 127.5714, system: 25, trip: 59 },
-                    // 대전2 (자재·백업 / 황재환)
-                    { id: 39, group: '대전2', rotation: '자재/백업', manager: '황재환', sido: '대전', region: '관저동 외20', lat: 36.3020, lng: 127.3350, system: 384, trip: 444 }
-                ]
-            }
-        };
+defaultData: [
+    { id: 1, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '태안군', system: 52, trip: 47 },
+    { id: 2, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '서산시', system: 281, trip: 209 },
+    { id: 3, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '당진시', system: 232, trip: 165 },
+    { id: 4, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '홍성군', system: 79, trip: 66 },
+    { id: 5, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '보령시', system: 101, trip: 51 },
+    { id: 6, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '예산군', system: 58, trip: 14 },
+    { id: 7, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '청양군', system: 8, trip: 10 },
+    { id: 8, group: '아산', rotation: '신동승', manager: '김학현', sido: '충남', region: '아산시', system: 553, trip: 852 },
+    { id: 9, group: '천안', rotation: '신동승', manager: '김동우', sido: '충남', region: '천안시', system: 1029, trip: 1560 },
+    { id: 10, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '진천군', system: 129, trip: 115 },
+    { id: 11, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '음성군', system: 152, trip: 289 },
+    { id: 12, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '증평군', system: 28, trip: 28 },
+    { id: 13, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '충주시', system: 229, trip: 264 },
+    { id: 14, group: '충북', rotation: '이근석', manager: '유창화', sido: '경기', region: '장호원읍', system: 34, trip: 29 },
+    { id: 15, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '괴산군', system: 8, trip: 3 },
+    { id: 16, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '청원구', system: 261, trip: 406 },
+    { id: 17, group: '청주', rotation: '이근석', manager: '유승환', sido: '충북', region: '상당구', system: 246, trip: 371 },
+    { id: 18, group: '청주', rotation: '이근석', manager: '유승환', sido: '충북', region: '서원구', system: 325, trip: 343 },
+    { id: 19, group: '청주', rotation: '이근석', manager: '유승환', sido: '충북', region: '흥덕구', system: 474, trip: 595 },
+    { id: 20, group: '세종', rotation: '김대환', manager: '이선학', sido: '세종', region: '세종', system: 415, trip: 545 },
+    { id: 21, group: '세종', rotation: '김대환', manager: '이선학', sido: '충남', region: '계룡시', system: 29, trip: 37 },
+    { id: 22, group: '세종', rotation: '김대환', manager: '이선학', sido: '충남', region: '공주시', system: 52, trip: 63 },
+    { id: 23, group: '세종', rotation: '김대환', manager: '이선학', sido: '충남', region: '논산시', system: 91, trip: 91 },
+    { id: 24, group: '세종', rotation: '김대환', manager: '이선학', sido: '충남', region: '부여군', system: 54, trip: 55 },
+    { id: 25, group: '대전', rotation: '김대환', manager: '김명석', sido: '대전', region: '서구', system: 487, trip: 610 },
+    { id: 26, group: '대전', rotation: '김대환', manager: '김명석', sido: '대전', region: '유성구', system: 395, trip: 407 },
+    { id: 27, group: '대전', rotation: '김대환', manager: '김명석', sido: '대전', region: '대덕구', system: 82, trip: 56 },
+    { id: 28, group: '대전', rotation: '김대환', manager: '김명석', sido: '대전', region: '동구', system: 149, trip: 114 },
+    { id: 29, group: '대전', rotation: '김대환', manager: '김명석', sido: '대전', region: '중구', system: 98, trip: 113 },
+    { id: 30, group: '대전', rotation: '김대환', manager: '김명석', sido: '전북', region: '무주군', system: 33, trip: 16 },
+    { id: 31, group: '대전', rotation: '김대환', manager: '김명석', sido: '충남', region: '금산군', system: 25, trip: 10 },
+    { id: 32, group: '대전', rotation: '김대환', manager: '김명석', sido: '충북', region: '보은군', system: 25, trip: 29 },
+    { id: 33, group: '대전', rotation: '김대환', manager: '김명석', sido: '충북', region: '영동군', system: 16, trip: 12 },
+    { id: 34, group: '대전', rotation: '김대환', manager: '김명석', sido: '충북', region: '옥천군', system: 46, trip: 35 }
+]
 
         let activeCenterKey = localStorage.getItem('active_center_key_v1') || 'gwangju';
         let cfg = CENTER_CONFIGS[activeCenterKey === 'cs3' ? 'gwangju' : activeCenterKey];
@@ -2057,48 +2039,27 @@ function resolveGwangjuRegion(r1, r2, r3, r4) {
 }
 
 /**
- * 대전센터 행정구역 매핑 규칙
+ * 대전센터 행정구역 매핑 규칙 (2027 재편성 34개 구역 기준)
  */
 function resolveDaejeonRegion(r1, r2, r3, r4) {
-    const full = `${r1} ${r2} ${r3} ${r4}`;
-    let mapped = r2;
+    if (r2 === '이천시' && r3.includes('장호원')) return '장호원읍';
+    if (r2 === '당진군') return '당진시';
+    if (r1 === '세종') return '세종';
 
-    if (r1 === '전북' && r2 === '무주군') {
-        mapped = '전북 무주군';
-    } else if (full.includes('장호원')) {
-        mapped = '장호원읍';
-    } else if (r2 === '당진군') {
-        mapped = '당진시';
-    } else if (r2 === '청주시') {
-        if (r3.includes('상당구')) mapped = '상당구';
-        else if (r3.includes('서원구')) mapped = '서원구';
-        else if (r3.includes('흥덕구')) mapped = '흥덕구';
-        else if (r3.includes('청원구')) {
-            mapped = (r4.includes('오창') || r4.includes('북이'))
-                ? '청원구 오창, 북이'
-                : '청원구 오창, 북이 제외';
-        }
-    } else if (r1 === '세종') {
-        mapped = full.includes('조치원') ? '세종 조치원' : '세종 조치원 제외';
-    } else if (r2 === '천안시') {
-        mapped = ['성환', '성거', '직산', '입장', '불당', '백석', '두정'].some(k => full.includes(k))
-            ? '천안 일부'
-            : '천안시';
-    } else if (r1 === '대전') {
-        if (full.includes('관평')) mapped = '대전 관평동';
-        else if (full.includes('신탄진')) mapped = '대전 신탄진';
-        else if (full.includes('상서')) mapped = '대전 상서동';
-        else if (full.includes('둔곡') || full.includes('구즉')) mapped = '대전 둔곡동';
-        else if (full.includes('신성')) mapped = '대전 신성동';
-        else if (full.includes('관저')) mapped = '관저동 외20';
-        else mapped = '대전';
+    // 청주시는 4개 구(상당구, 서원구, 흥덕구, 청원구)로 분리
+    if (r2 === '청주시') {
+        if (r3.includes('상당구')) return '상당구';
+        if (r3.includes('서원구')) return '서원구';
+        if (r3.includes('흥덕구')) return '흥덕구';
+        if (r3.includes('청원구')) return '청원구';
     }
 
-    return mapped;
+    // 대전광역시는 5개 자치구(서구, 유성구, 대덕구, 동구, 중구) 그대로 사용
+    return r2;
 }
 
 /**
- * 시트 헤더(2행) 및 파일명에서 연도·누적 개월 수 자동 감지 (기본값: 2026년 1~10월, 계수 1.2)
+ * 시트 헤더 및 파일명에서 연도·누적 개월 수 자동 감지 (기본값: 2026년 1~10월, 계수 1.2)
  */
 function detectPeriodMetadata(fileName, rows) {
     const headerSample = (rows || [])
@@ -2111,7 +2072,6 @@ function detectPeriodMetadata(fileName, rows) {
     const shortYear = yearMatch ? yearMatch[1] : '26';
     const fullYear = yearMatch ? `20${yearMatch[1]}` : '2026';
 
-    // "1~10월" 또는 "2026.1.1~2026.10.31" 패턴 모두 지원
     const dateRangeMatch = searchTarget.match(/20\d{2}\.\s*0?1\.\s*0?1\s*[~\-]\s*20\d{2}\.\s*(1[0-2]|0?[1-9])\./);
     const monthRangeMatch = searchTarget.match(/0?1\s*[~\-]\s*(1[0-2]|[1-9])\s*월/);
     const endMonth = dateRangeMatch
@@ -2165,18 +2125,19 @@ function handleExcelUpload(event) {
                     const row = rows[r];
                     if (!row || !row[1]) continue;
 
-                    const centerName = String(row[1] || '').trim(); // B열(index 1): 센터
-                    const r1 = String(row[2] || '').trim();         // C열(index 2): 지역_1 (시도)
-                    const r2 = String(row[3] || '').trim();         // D열(index 3): 지역_2 (시군구)
-                    const r3 = String(row[4] || '').trim();         // E열(index 4): 지역_3 (읍면동/구)
-                    const r4 = String(row[5] || '').trim();         // F열(index 5): 지역_4 (리/읍면)
-                    const sysVal = parseInt(String(row[8] || '0').replace(/,/g, ''), 10) || 0;    // I열(index 8): SYSTEM 합계
-                    const tripVal = parseInt(String(row[16] || '0').replace(/,/g, ''), 10) || 0;  // Q열(index 16): 출장 합계
+                    const centerName = String(row[1] || '').trim(); // B열: 센터
+                    const r1 = String(row[2] || '').trim();         // C열: 지역_1 (시도)
+                    const r2 = String(row[3] || '').trim();         // D열: 지역_2 (시군구)
+                    const r3 = String(row[4] || '').trim();         // E열: 지역_3 (읍면동/구)
+                    const r4 = String(row[5] || '').trim();         // F열: 지역_4 (리/읍면)
+                    const sysVal = parseInt(String(row[8] || '0').replace(/,/g, ''), 10) || 0;    // I열: SYSTEM 합계
+                    const tripVal = parseInt(String(row[16] || '0').replace(/,/g, ''), 10) || 0;  // Q열: 출장 합계
 
                     if (centerName === '광주센터') {
                         const mapped = resolveGwangjuRegion(r1, r2, r3, r4);
                         addSum('gwangju', mapped, sysVal, tripVal);
-                    } else if (centerName === '대전센터') {
+                    } else if (centerName === '대전센터' || (r2 === '이천시' && r3.includes('장호원'))) {
+                        // 경기 이천시 장호원읍은 엑셀 상 서울센터로 분류되어 있으나 대전센터(충북 그룹) 관할로 합산
                         const mapped = resolveDaejeonRegion(r1, r2, r3, r4);
                         addSum('daejeon', mapped, sysVal, tripVal);
                     }
@@ -2209,7 +2170,6 @@ function handleExcelUpload(event) {
                             stats[cKey].sysTotal += found.system;
                             stats[cKey].tripTotal += found.trip;
                         } else {
-                            // 신규 엑셀에 없는 구역(예: 장호원읍)은 이전 수치 잔류 방지를 위해 0 초기화
                             item.system = 0;
                             item.trip = 0;
                         }

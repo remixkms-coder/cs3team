@@ -2048,7 +2048,7 @@
         }
 
 /**
- * 광주센터 행정구역 매핑 규칙 (시군구 r2 및 읍면동 r3 기준)
+ * 광주센터 행정구역 매핑 규칙
  */
 function resolveGwangjuRegion(r1, r2, r3, r4) {
     if (!r2) return '';
@@ -2057,78 +2057,48 @@ function resolveGwangjuRegion(r1, r2, r3, r4) {
 }
 
 /**
- * 대전센터 행정구역 매핑 규칙 (시도 r1, 시군구 r2, 읍면동/구 r3, 리/읍면 r4)
+ * 대전센터 행정구역 매핑 규칙
  */
 function resolveDaejeonRegion(r1, r2, r3, r4) {
-    if (!r2 && !r1) return '';
+    const full = `${r1} ${r2} ${r3} ${r4}`;
+    let mapped = r2;
 
-    if (r1 === '전북' && r2 === '무주군') return '전북 무주군';
-    if (r3.includes('장호원') || r4.includes('장호원')) return '장호원읍';
-
-    if (r2 === '청주시') {
-        if (r3.includes('상당구')) return '상당구';
-        if (r3.includes('서원구')) return '서원구';
-        if (r3.includes('흥덕구')) return '흥덕구';
-        if (r3.includes('청원구')) {
-            return (r4.includes('오창') || r4.includes('북이'))
+    if (r1 === '전북' && r2 === '무주군') {
+        mapped = '전북 무주군';
+    } else if (full.includes('장호원')) {
+        mapped = '장호원읍';
+    } else if (r2 === '당진군') {
+        mapped = '당진시';
+    } else if (r2 === '청주시') {
+        if (r3.includes('상당구')) mapped = '상당구';
+        else if (r3.includes('서원구')) mapped = '서원구';
+        else if (r3.includes('흥덕구')) mapped = '흥덕구';
+        else if (r3.includes('청원구')) {
+            mapped = (r4.includes('오창') || r4.includes('북이'))
                 ? '청원구 오창, 북이'
                 : '청원구 오창, 북이 제외';
         }
+    } else if (r1 === '세종') {
+        mapped = full.includes('조치원') ? '세종 조치원' : '세종 조치원 제외';
+    } else if (r2 === '천안시') {
+        mapped = ['성환', '성거', '직산', '입장', '불당', '백석', '두정'].some(k => full.includes(k))
+            ? '천안 일부'
+            : '천안시';
+    } else if (r1 === '대전') {
+        if (full.includes('관평')) mapped = '대전 관평동';
+        else if (full.includes('신탄진')) mapped = '대전 신탄진';
+        else if (full.includes('상서')) mapped = '대전 상서동';
+        else if (full.includes('둔곡') || full.includes('구즉')) mapped = '대전 둔곡동';
+        else if (full.includes('신성')) mapped = '대전 신성동';
+        else if (full.includes('관저')) mapped = '관저동 외20';
+        else mapped = '대전';
     }
 
-    if (r1 === '세종' || r2.includes('세종')) {
-        const sejongSub = `${r2} ${r3} ${r4}`;
-        return sejongSub.includes('조치원') ? '세종 조치원' : '세종 조치원 제외';
-    }
-
-    if (r2 === '천안시') {
-        const cheonanSubList = ['성환', '성거', '직산', '입장', '불당', '백석', '두정'];
-        const isPartial = cheonanSubList.some(k => r3.includes(k) || r4.includes(k));
-        return isPartial ? '천안 일부' : '천안시';
-    }
-
-    if (r1 === '대전') {
-        const dongText = `${r3} ${r4}`;
-        if (dongText.includes('관평')) return '대전 관평동';
-        if (dongText.includes('신탄진')) return '대전 신탄진';
-        if (dongText.includes('상서')) return '대전 상서동';
-        if (dongText.includes('둔곡') || dongText.includes('구즉')) return '대전 둔곡동';
-        if (dongText.includes('신성')) return '대전 신성동';
-        if (dongText.includes('관저')) return '관저동 외20';
-        return '대전';
-    }
-
-    return r2;
+    return mapped;
 }
 
 /**
- * 집계된 시군구 키(aggMap)에서 item.region과 일치하는 데이터를 안전하게 조회
- * (시/도 접두어와 공백만 정규화하고, 읍·면·동이 시·군과 오매칭되지 않도록 어미는 제거하지 않음)
- */
-function findAggregatedMatch(aggMap, targetRegion, matchedKeysSet) {
-    if (aggMap[targetRegion]) {
-        matchedKeysSet.add(targetRegion);
-        return aggMap[targetRegion];
-    }
-
-    const normalize = s => String(s || '')
-        .replace(/\s+/g, '')
-        .replace(/^(광주광역시|광주시|광주|전라남도|전남|전라북도|전북|충청남도|충남|충청북도|충북|대전광역시|대전시|대전|세종특별자치시|세종시)/, '');
-
-    const targetNorm = normalize(targetRegion);
-
-    for (const key of Object.keys(aggMap)) {
-        if (normalize(key) === targetNorm) {
-            matchedKeysSet.add(key);
-            return aggMap[key];
-        }
-    }
-
-    return null;
-}
-
-/**
- * 파일명 또는 상단 행에서 연도·누적 개월 수 자동 감지 (기본값: 2026년 1~10월, 계수 1.2)
+ * 시트 헤더(2행) 및 파일명에서 연도·누적 개월 수 자동 감지 (기본값: 2026년 1~10월, 계수 1.2)
  */
 function detectPeriodMetadata(fileName, rows) {
     const headerSample = (rows || [])
@@ -2141,8 +2111,12 @@ function detectPeriodMetadata(fileName, rows) {
     const shortYear = yearMatch ? yearMatch[1] : '26';
     const fullYear = yearMatch ? `20${yearMatch[1]}` : '2026';
 
-    const rangeMatch = searchTarget.match(/0?1\s*[~\-]\s*(1[0-2]|[1-9])\s*월/);
-    const endMonth = rangeMatch ? parseInt(rangeMatch[1], 10) : 10;
+    // "1~10월" 또는 "2026.1.1~2026.10.31" 패턴 모두 지원
+    const dateRangeMatch = searchTarget.match(/20\d{2}\.\s*0?1\.\s*0?1\s*[~\-]\s*20\d{2}\.\s*(1[0-2]|0?[1-9])\./);
+    const monthRangeMatch = searchTarget.match(/0?1\s*[~\-]\s*(1[0-2]|[1-9])\s*월/);
+    const endMonth = dateRangeMatch
+        ? parseInt(dateRangeMatch[1], 10)
+        : (monthRangeMatch ? parseInt(monthRangeMatch[1], 10) : 10);
 
     return {
         tripMetricLabel: `${shortYear}Y(1~${endMonth}월) 출장`,
@@ -2173,7 +2147,7 @@ function handleExcelUpload(event) {
             const workbook = XLSX.read(data, { type: 'array' });
 
             // =========================================================================
-            // 1. 'TABLE' 시트 감지 시 (읍·면·동 로우 집계형 + 병합 셀 자동 상속)
+            // 1. '2026년 지역별 출장 발생(송부용).xlsx' (TABLE 시트 - 읍면동 로우 집계형)
             // =========================================================================
             if (workbook.SheetNames.includes('TABLE')) {
                 const sheet = workbook.Sheets['TABLE'];
@@ -2187,56 +2161,22 @@ function handleExcelUpload(event) {
                     agg[cKey][regionKey].trip += trip;
                 };
 
-                // 세로 병합 셀 상속용 상태 변수
-                let lastCenter = '';
-                let lastR1 = '';
-                let lastR2 = '';
-
                 for (let r = 3; r < rows.length; r++) {
                     const row = rows[r];
-                    if (!row || row.length === 0) continue;
+                    if (!row || !row[1]) continue;
 
-                    const rawCenter = String(row[1] || '').trim(); // B열: 센터
-                    const rawR1 = String(row[2] || '').trim();     // C열: 시도
-                    const rawR2 = String(row[3] || '').trim();     // D열: 시군구
-                    const rawR3 = String(row[4] || '').trim();     // E열: 읍면동 / 청주시 구
-                    const rawR4 = String(row[5] || '').trim();     // F열: 리 / 청원구 읍면
+                    const centerName = String(row[1] || '').trim(); // B열(index 1): 센터
+                    const r1 = String(row[2] || '').trim();         // C열(index 2): 지역_1 (시도)
+                    const r2 = String(row[3] || '').trim();         // D열(index 3): 지역_2 (시군구)
+                    const r3 = String(row[4] || '').trim();         // E열(index 4): 지역_3 (읍면동/구)
+                    const r4 = String(row[5] || '').trim();         // F열(index 5): 지역_4 (리/읍면)
+                    const sysVal = parseInt(String(row[8] || '0').replace(/,/g, ''), 10) || 0;    // I열(index 8): SYSTEM 합계
+                    const tripVal = parseInt(String(row[16] || '0').replace(/,/g, ''), 10) || 0;  // Q열(index 16): 출장 합계
 
-                    // 소계/합계/총계 행은 중복 합산 방지를 위해 제외
-                    const isSubtotal = [rawCenter, rawR1, rawR2, rawR3].some(
-                        v => /^(소계|합계|총계|계)$/.test(v) || v.endsWith('소계') || v.endsWith('합계')
-                    );
-                    if (isSubtotal) continue;
-
-                    // 상위 계층 값이 새로 나타나면 갱신하고 하위 계층 초기화
-                    if (rawCenter) {
-                        lastCenter = rawCenter;
-                        lastR1 = '';
-                        lastR2 = '';
-                    }
-                    if (rawR1) {
-                        lastR1 = rawR1;
-                        lastR2 = '';
-                    }
-                    if (rawR2) {
-                        lastR2 = rawR2;
-                    }
-
-                    const centerName = rawCenter || lastCenter;
-                    const r1 = rawR1 || lastR1;
-                    const r2 = rawR2 || lastR2;
-                    const r3 = rawR3;
-                    const r4 = rawR4;
-
-                    const sysVal = parseInt(String(row[8] || '0').replace(/,/g, ''), 10) || 0;    // I열(index 8): System
-                    const tripVal = parseInt(String(row[16] || '0').replace(/,/g, ''), 10) || 0;  // Q열(index 16): 출장
-
-                    if (!centerName || !r2) continue;
-
-                    if (centerName.includes('광주')) {
+                    if (centerName === '광주센터') {
                         const mapped = resolveGwangjuRegion(r1, r2, r3, r4);
                         addSum('gwangju', mapped, sysVal, tripVal);
-                    } else if (centerName.includes('대전')) {
+                    } else if (centerName === '대전센터') {
                         const mapped = resolveDaejeonRegion(r1, r2, r3, r4);
                         addSum('daejeon', mapped, sysVal, tripVal);
                     }
@@ -2257,25 +2197,30 @@ function handleExcelUpload(event) {
                         ? tableData
                         : (JSON.parse(localStorage.getItem(cCfg.storageDataKey)) || JSON.parse(JSON.stringify(cCfg.defaultData)));
 
-                    const matchedAggKeys = new Set();
+                    const matchedRegions = new Set();
 
                     targetList.forEach(item => {
-                        const found = findAggregatedMatch(agg[cKey], item.region, matchedAggKeys);
+                        const found = agg[cKey][item.region];
                         if (found) {
                             item.system = found.system;
                             item.trip = found.trip;
+                            matchedRegions.add(item.region);
                             stats[cKey].updated++;
                             stats[cKey].sysTotal += found.system;
                             stats[cKey].tripTotal += found.trip;
                         } else {
+                            // 신규 엑셀에 없는 구역(예: 장호원읍)은 이전 수치 잔류 방지를 위해 0 초기화
                             item.system = 0;
                             item.trip = 0;
                         }
                     });
 
-                    const unmapped = Object.keys(agg[cKey]).filter(k => !matchedAggKeys.has(k));
+                    const unmapped = Object.keys(agg[cKey]).filter(k => !matchedRegions.has(k));
                     if (unmapped.length > 0) {
-                        unmappedLogs.push(`• ${cCfg.name} 미매핑(${unmapped.length}건): ${unmapped.join(', ')}`);
+                        const unmappedSummary = unmapped
+                            .map(k => `${k}(Sys ${agg[cKey][k].system}/출장 ${agg[cKey][k].trip})`)
+                            .join(', ');
+                        unmappedLogs.push(`• ${cCfg.name} 미매핑(${unmapped.length}건): ${unmappedSummary}`);
                     }
 
                     cCfg.tripMetricLabel = periodMeta.tripMetricLabel;
@@ -2299,11 +2244,11 @@ function handleExcelUpload(event) {
                 }
 
                 const unmappedNotice = unmappedLogs.length > 0
-                    ? `\n\n⚠️ 구역 목록과 일치하지 않은 항목:\n${unmappedLogs.join('\n')}`
+                    ? `\n\nℹ️ 기본 구역 목록 외 별도 권역 데이터:\n${unmappedLogs.join('\n')}`
                     : '';
 
                 alert(
-                    `✅ [${periodMeta.periodText} 지역별 출장 발생] 반영 완료!\n` +
+                    `✅ [${periodMeta.periodText} 지역별 출장 발생] 데이터 반영 완료!\n` +
                     `• 광주센터: ${stats.gwangju.updated}개 구역 (System ${stats.gwangju.sysTotal.toLocaleString()} / 출장 ${stats.gwangju.tripTotal.toLocaleString()}건)\n` +
                     `• 대전센터: ${stats.daejeon.updated}개 구역 (System ${stats.daejeon.sysTotal.toLocaleString()} / 출장 ${stats.daejeon.tripTotal.toLocaleString()}건)` +
                     unmappedNotice

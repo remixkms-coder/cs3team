@@ -332,8 +332,8 @@
         }
         .ppt-overview-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 14px;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
             flex: 1;
         }
         .ppt-group-col {
@@ -596,7 +596,7 @@
 
         <!-- 우측: 각조별 정렬된 섹터 드래그 설정 영역 -->
         <div class="visual-section">
-            <div class="drag-notice" id="dragNoticeText">💡 <b>사용 팁:</b><br>1. 시·군·구(대전·청주 자치구 및 장호원읍 포함) 행정경계가 섹터별 색상으로 표시됩니다.<br>2. 구역 태그를 드래그하면 지도 색상이 즉시 바뀌며 CS3팀 요약에도 자동 반영됩니다.</div>
+            <div class="drag-notice" id="dragNoticeText">💡 <b>사용 팁:</b><br>1. 시·군·구(대전·청주 자치구 및 장호원읍·벌교읍 포함) 행정경계가 섹터별 색상으로 표시됩니다.<br>2. 구역 태그를 드래그하면 지도 색상이 즉시 바뀌며 CS3팀 요약에도 자동 반영됩니다.</div>
             <div id="sectorContainer" style="flex: 1; overflow-y: auto;"></div>
         </div>
     </div>
@@ -1030,6 +1030,10 @@
             if (isPptMode) renderPptView();
         }
 
+        function calcDailyDAvg(trip) {
+            return ((Number(trip) * (cfg.annualFactor || 1)) / 365).toFixed(2);
+        }
+
         // =========================================================
         // [뷰 3] CS3팀 전체 센터 비교 요약 렌더링
         // =========================================================
@@ -1402,11 +1406,11 @@
                 return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
             }).map(g => ({
                 ...g,
-                dailyDAvg: (g.totalTrip / 365).toFixed(2),
+                dailyDAvg: calcDailyDAvg(g.totalTrip),
                 ratioDAvg: g.totalSys > 0 ? (g.totalTrip / g.totalSys).toFixed(2) : '0.00',
                 managers: Object.values(g.managersMap).map(m => ({
                     ...m,
-                    dailyDAvg: (m.totalTrip / 365).toFixed(2),
+                    dailyDAvg: calcDailyDAvg(m.totalTrip),
                     ratioDAvg: m.totalSys > 0 ? (m.totalTrip / m.totalSys).toFixed(2) : '0.00',
                     regions: m.regions.sort((r1, r2) => Number(r2.trip) - Number(r1.trip))
                 }))
@@ -1461,7 +1465,7 @@
 
             const totalSys = tableData.reduce((s, d) => s + Number(d.system), 0);
             const totalTrip = tableData.reduce((s, d) => s + Number(d.trip), 0);
-            const dailyTotalDAvg = (totalTrip / 365).toFixed(2);
+            const dailyTotalDAvg = calcDailyDAvg(totalTrip);
             const totalMgrs = new Set(tableData.map(d => d.manager)).size;
             const todayStr = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' });
 
@@ -1637,7 +1641,7 @@
                                             </thead>
                                             <tbody>
                                                 ${m.regions.map(r => {
-                                                    const rDavg = (Number(r.trip) / 365).toFixed(2);
+                                                    const rDavg = calcDailyDAvg(r.trip);
                                                     return `
                                                         <tr>
                                                             <td style="padding:6px;">${r.sido}</td>
@@ -1883,7 +1887,7 @@
                 regionsText: m.regions.join(', '),
                 system: m.system,
                 trip: m.trip,
-                dAvg: Number((m.trip / 365).toFixed(2))
+                dAvg: Number(calcDailyDAvg(m.trip))
             }));
         }
 
@@ -1925,7 +1929,7 @@
                 </div>
                 <div class="rank-stat-box">
                     <small>${cfg.name} 전체 일평균 D-Avg</small>
-                    <strong>${(totalTrip / 365).toFixed(2)}</strong>
+                    <strong>${calcDailyDAvg(totalTrip)}</strong>
                 </div>
                 <div class="rank-stat-box">
                     <small>최다 출장 / 최다 SYSTEM</small>
@@ -2172,7 +2176,7 @@
 
                         ['gwangju', 'daejeon'].forEach(cKey => {
                             const cCfg = CENTER_CONFIGS[cKey];
-                            if (!cCfg) return;
+                            if (!cCfg || Object.keys(agg[cKey]).length === 0) return;
 
                             const targetList = (activeCenterKey === cKey)
                                 ? tableData
@@ -2321,7 +2325,7 @@
                 '지역구분': item.region,
                 'SYSTEM': item.system,
                 [cfg.tripMetricLabel]: item.trip,
-                '일평균 D-Avg': Number((item.trip / 365).toFixed(2))
+                '일평균 D-Avg': Number(calcDailyDAvg(item.trip))
             }));
 
             const ws = XLSX.utils.json_to_sheet(exportRows);
@@ -2373,7 +2377,7 @@
 
             if (activeCenterKey === 'gwangju') {
                 return dataList.find(item => {
-                    if (item.region === '벌교' && name === '보성군') return true;
+                    if (item.region === '벌교' && name === '보성군' && !geoJsonSub) return true;
                     return name === item.region;
                 });
             } else {
@@ -2400,14 +2404,16 @@
             }
         }
 
-        // 2단계: 읍·면·동 세부 경계 오버레이 매칭 (경기도 이천시 장호원읍)
+        // 2단계: 읍·면·동 세부 경계 오버레이 매칭 (경기도 이천시 장호원읍 · 전남 보성군 벌교읍)
         function findMatchingItemSub(feature, dataList) {
-            if (activeCenterKey !== 'daejeon') return null;
             const name = String(feature.properties.name || '');
             const code = String(feature.properties.code || '');
 
-            if (code.startsWith('31210') && name.includes('장호원')) {
+            if (activeCenterKey === 'daejeon' && code.startsWith('31210') && name.includes('장호원')) {
                 return dataList.find(item => item.region === '장호원읍');
+            }
+            if (activeCenterKey === 'gwangju' && code.startsWith('36380') && name.includes('벌교')) {
+                return dataList.find(item => item.region === '벌교');
             }
             return null;
         }
@@ -2453,7 +2459,7 @@
                     onEachFeature: function(feature, layer) {
                         const matched = findMatchingItemMuni(feature, data);
                         if (matched) {
-                            const dAvg = (matched.trip / 365).toFixed(2);
+                            const dAvg = calcDailyDAvg(matched.trip);
                             const color = getGroupColor(matched.group);
                             layer.bindPopup(`
                                 <div style="font-size:12px; line-height:1.5;">
@@ -2470,8 +2476,8 @@
                 }).addTo(map);
             }
 
-            // 2. 읍·면·동 세부 경계 오버레이 레이어 (경기 이천시 장호원읍)
-            if (geoJsonSub && activeCenterKey === 'daejeon') {
+            // 2. 읍·면·동 세부 경계 오버레이 레이어 (경기 이천시 장호원읍 · 전남 보성군 벌교읍)
+            if (geoJsonSub && activeCenterKey !== 'cs3') {
                 subGeoLayer = L.geoJSON(geoJsonSub, {
                     filter: function(feature) {
                         return findMatchingItemSub(feature, data) !== null;
@@ -2490,7 +2496,7 @@
                     onEachFeature: function(feature, layer) {
                         const matched = findMatchingItemSub(feature, data);
                         if (matched) {
-                            const dAvg = (matched.trip / 365).toFixed(2);
+                            const dAvg = calcDailyDAvg(matched.trip);
                             const color = getGroupColor(matched.group);
                             layer.bindPopup(`
                                 <div style="font-size:12px; line-height:1.5;">
@@ -2515,7 +2521,7 @@
                 if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
                 const color = getGroupColor(item.group);
-                const dAvg = (item.trip / 365).toFixed(2);
+                const dAvg = calcDailyDAvg(item.trip);
 
                 const circleMarker = L.circleMarker([lat, lng], {
                     radius: 4.5,
@@ -2617,7 +2623,7 @@
                     const info = groupMap[grp][mKey];
                     groupSys += info.totalSys;
                     groupTrip += info.totalTrip;
-                    const mgrDailyAvg = (info.totalTrip / 365).toFixed(2);
+                    const mgrDailyAvg = calcDailyDAvg(info.totalTrip);
 
                     cardsHtml += `
                         <div class="sector-card" style="border-left-color: ${grpColor};"
@@ -2641,7 +2647,7 @@
                     `;
                 }
 
-                const grpDailyAvg = (groupTrip / 365).toFixed(2);
+                const grpDailyAvg = calcDailyDAvg(groupTrip);
                 groupDiv.innerHTML = `
                     <h2>
                         <div class="group-title-wrap">
@@ -2678,7 +2684,7 @@
                 item.group = newGroup;
                 item.rotation = newRotation;
                 persistState('배정 변경 저장됨');
-                
+
                 const managerFilterEl = document.getElementById('managerFilter');
                 const groupFilterEl = document.getElementById('groupFilter');
                 if (managerFilterEl.value !== "" && managerFilterEl.value !== newManager) { managerFilterEl.value = ""; }

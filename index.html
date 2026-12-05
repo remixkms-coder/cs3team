@@ -1,1 +1,810 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>지앤서비스 CS3팀 광주·대전센터 통합 근무지역 & 섹터 재편성 대시보드</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <!-- Firebase Firestore 실시간 동기화 SDK (Compat v10) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', sans-serif; }
+        body { background-color: #f4f7f6; color: #333; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        header { background: #1b263b; color: white; padding: 10px 18px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); z-index: 1500; gap: 10px; flex-wrap: wrap; }
+        .header-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        header h1 { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
+        /* 센터 전환 스위처 */
+        .center-switcher { display: inline-flex; background: #0f172a; padding: 3px; border-radius: 7px; border: 1px solid #334155; gap: 3px; }
+        .center-tab { padding: 5px 12px; border: none; border-radius: 5px; font-size: 12px; font-weight: 800; cursor: pointer; background: transparent; color: #94a3b8; transition: all 0.15s; }
+        .center-tab:hover { color: #ffffff; }
+        .center-tab.active.gj { background: #0d9488; color: #ffffff; box-shadow: 0 1px 4px rgba(13,148,136,0.5); }
+        .center-tab.active.dj { background: #2563eb; color: #ffffff; box-shadow: 0 1px 4px rgba(37,99,235,0.5); }
+        .center-tab.active.cs3 { background: #7c3aed; color: #ffffff; box-shadow: 0 1px 4px rgba(124,58,237,0.5); }
+
+        .save-badge { font-size: 11px; background: rgba(255,255,255,0.14); padding: 3px 8px; border-radius: 12px; font-weight: normal; color: #a7f3d0; }
+        .cloud-badge { font-size: 11px; background: rgba(16, 185, 129, 0.25); border: 1px solid rgba(52, 211, 153, 0.6); padding: 3px 9px; border-radius: 12px; font-weight: bold; color: #6ee7b7; cursor: pointer; transition: all 0.15s; }
+        .cloud-badge.offline { background: rgba(245, 158, 11, 0.2); border-color: rgba(251, 191, 36, 0.6); color: #fde68a; }
+        .cloud-badge:hover { opacity: 0.85; }
+
+        .header-btns { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+        .header-btns button, .file-upload-btn { padding: 6px 10px; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; transition: opacity 0.15s; }
+        .header-btns button:hover, .file-upload-btn:hover { opacity: 0.9; }
+        .file-upload-btn { background: #0077b6; display: inline-flex; align-items: center; gap: 4px; }
+        
+        /* 메인 대시보드 뷰 */
+        .main-container { display: flex; flex: 1; overflow: hidden; }
+        
+        /* 좌측: 표 및 필터 영역 (34%) */
+        .sidebar { width: 34%; display: flex; flex-direction: column; background: white; border-right: 1px solid #ddd; padding: 12px; overflow-y: auto; }
+        /* 중앙: 실제 지도 및 행정구역 폴리곤 영역 (38%) */
+        .map-section { width: 38%; position: relative; background: #e2e8f0; border-right: 1px solid #ddd; }
+        #real-map { width: 100%; height: 100%; z-index: 1; }
+        .map-status { position: absolute; top: 10px; right: 10px; z-index: 1000; background: rgba(27, 38, 59, 0.92); color: white; padding: 6px 12px; border-radius: 5px; font-size: 11px; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
+        /* 우측: 조별 섹터 드래그 설정 영역 (28%) */
+        .visual-section { width: 28%; display: flex; flex-direction: column; background: #f8f9fa; padding: 12px; overflow-y: auto; }
+        
+        .controls { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+        .controls select, .controls input { padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px; }
+        .summary-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+        .card { background: #f8f9fa; border-left: 3px solid #415a77; padding: 8px; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .card h3 { font-size: 11px; color: #666; margin-bottom: 3px; }
+        .card p { font-size: 15px; font-weight: bold; color: #1b263b; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th, td { border: 1px solid #dee2e6; padding: 6px 4px; text-align: center; }
+        th { background-color: #415a77; color: white; position: sticky; top: 0; z-index: 10; }
+        tbody tr { cursor: grab; transition: background-color 0.15s; }
+        tbody tr:hover { background-color: #e2eafc; }
+        tbody tr:active { cursor: grabbing; background-color: #cbd5e1; }
+        .drag-handle { color: #94a3b8; font-weight: bold; margin-right: 3px; }
+        .action-btns button { padding: 2px 5px; font-size: 10px; cursor: pointer; border: none; border-radius: 3px; margin: 0 1px; }
+        .btn-edit { background: #457b9d; color: white; }
+        .btn-delete { background: #e63946; color: white; }
+
+        /* 그룹별 섹터 컨테이너 및 카드 스타일 */
+        .group-section { background: white; border-radius: 6px; padding: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 12px; border-top: 4px solid #1b263b; }
+        .group-section h2 { font-size: 14px; color: #1b263b; margin-bottom: 8px; border-bottom: 1px solid #eee; padding-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
+        .group-title-wrap { display: flex; align-items: center; gap: 6px; }
+        .group-color-picker { width: 22px; height: 22px; border: 1px solid #ccc; border-radius: 4px; padding: 0; cursor: pointer; background: none; }
+        .group-section h2 span.grp-stat { font-size: 11px; color: #555; font-weight: normal; }
+
+        .sector-card { background: #f8f9fa; border-radius: 5px; padding: 10px; margin-bottom: 8px; border: 1px solid #dee2e6; border-left: 4px solid #e63946; transition: all 0.2s; }
+        .sector-card.drag-over { background: #dbeafe; border: 2px dashed #2563eb; transform: scale(1.01); }
+        .sector-card h3 { font-size: 13px; color: #1b263b; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; gap: 4px; flex-wrap: wrap; }
+        .sector-card .badge { font-size: 10px; padding: 2px 6px; background: #e9ecef; border-radius: 10px; color: #333; }
+        .btn-bulk-mgr { padding: 2px 6px; font-size: 10px; background: #1b263b; color: white; border: none; border-radius: 3px; cursor: pointer; margin-left: 4px; font-weight: normal; }
+        .btn-bulk-mgr:hover { background: #415a77; }
+        .sector-regions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; min-height: 28px; }
+        
+        .region-tag { background: white; padding: 3px 6px 3px 7px; border-radius: 4px; font-size: 11px; color: #222; border: 1px solid #ced4da; cursor: grab; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+        .region-tag:hover { border-color: #415a77; background: #f1f5f9; }
+        .region-tag:active { cursor: grabbing; }
+        .region-tag span { font-size: 9px; color: #666; }
+        .region-tag .tag-del-btn {
+            background: #fee2e2;
+            color: #dc2626;
+            border: none;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+            line-height: 1;
+            padding: 1px 4px;
+            cursor: pointer;
+            margin-left: 2px;
+        }
+        .region-tag .tag-del-btn:hover { background: #dc2626; color: white; }
+
+        .drag-notice { font-size: 11px; color: #1e40af; margin-bottom: 10px; background: #dbeafe; padding: 7px 10px; border-radius: 4px; border: 1px solid #bfdbfe; line-height: 1.4; }
+
+        /* 지도 위 상시 표시 지역 라벨 */
+        .permanent-region-label {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            font-size: 10.5px;
+            font-weight: 800;
+            color: #111827;
+            text-shadow: 
+                -1.5px -1.5px 0 #ffffff,  
+                 1.5px -1.5px 0 #ffffff,
+                -1.5px  1.5px 0 #ffffff,
+                 1.5px  1.5px 0 #ffffff,
+                 0px    2px   3px rgba(0,0,0,0.35);
+            white-space: nowrap;
+            pointer-events: none;
+            margin-top: 2px;
+        }
+        .permanent-region-label::before { display: none !important; }
+
+        /* [뷰 3] CS3팀 전체 센터 비교 요약 페이지 스타일 */
+        .cs3-container {
+            display: none;
+            flex: 1;
+            flex-direction: column;
+            background: #f1f5f9;
+            overflow-y: auto;
+            padding: 18px 24px;
+            gap: 16px;
+        }
+        .cs3-top-banner {
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #1e3a8a 100%);
+            color: white;
+            border-radius: 10px;
+            padding: 18px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(30, 27, 75, 0.2);
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .cs3-top-banner h2 { font-size: 20px; font-weight: 800; margin-bottom: 4px; }
+        .cs3-top-banner p { font-size: 12px; color: #c7d2fe; }
+        .cs3-total-kpis { display: flex; gap: 10px; flex-wrap: wrap; }
+        .cs3-kpi-pill {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            padding: 8px 14px;
+            border-radius: 8px;
+            text-align: right;
+            min-width: 115px;
+        }
+        .cs3-kpi-pill span { display: block; font-size: 11px; color: #c7d2fe; }
+        .cs3-kpi-pill strong { font-size: 17px; font-weight: 800; color: #ffffff; }
+
+        .cs3-compare-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+        }
+        .cs3-center-card {
+            background: white;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .cs3-card-head {
+            padding: 12px 18px;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .cs3-card-head h3 { font-size: 16px; font-weight: 800; }
+        .cs3-card-head button {
+            background: rgba(255,255,255,0.22);
+            border: 1px solid rgba(255,255,255,0.4);
+            color: white;
+            padding: 4px 10px;
+            border-radius: 5px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .cs3-card-head button:hover { background: rgba(255,255,255,0.35); }
+        .cs3-metric-boxes {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            padding: 14px 16px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .cs3-m-box {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 8px 10px;
+            text-align: center;
+        }
+        .cs3-m-box small { display: block; font-size: 11px; color: #64748b; margin-bottom: 2px; }
+        .cs3-m-box strong { font-size: 15px; color: #0f172a; font-weight: 800; }
+        .cs3-sector-bars { padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+        .cs3-bar-row { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+        .cs3-bar-label { width: 95px; font-weight: 700; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cs3-bar-track { flex: 1; height: 14px; background: #e2e8f0; border-radius: 7px; overflow: hidden; position: relative; }
+        .cs3-bar-fill { height: 100%; border-radius: 7px; transition: width 0.3s; }
+        .cs3-bar-val { width: 145px; text-align: right; font-size: 11px; color: #475569; font-weight: 700; }
+
+        .cs3-bottom-section {
+            background: white;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            padding: 16px 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+        .cs3-bottom-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .cs3-bottom-head h3 { font-size: 15px; font-weight: 800; color: #1e293b; }
+        .cs3-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .cs3-table th { background: #1e293b; color: white; padding: 8px 6px; font-size: 12px; }
+        .cs3-table td { padding: 7px 6px; border: 1px solid #e2e8f0; }
+        .cs3-table tbody tr { cursor: default; }
+        .cs3-table tbody tr:hover { background: #f8fafc; }
+        .center-pill { display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: 11px; font-weight: 800; color: white; }
+        .center-pill.gj { background: #0d9488; }
+        .center-pill.dj { background: #2563eb; }
+
+        /* PPT 발표형 최종 지역담당자 뷰 스타일 */
+        .ppt-container {
+            display: none;
+            flex: 1;
+            flex-direction: column;
+            background: #0f172a;
+            overflow: hidden;
+            position: relative;
+        }
+        .ppt-toolbar {
+            background: #1e293b;
+            color: white;
+            padding: 8px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #334155;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .ppt-slide-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
+        .ppt-tab-btn {
+            padding: 5px 10px;
+            background: #334155;
+            color: #cbd5e1;
+            border: 1px solid #475569;
+            border-radius: 5px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .ppt-tab-btn:hover { background: #475569; color: white; }
+        .ppt-tab-btn.active { background: #3b82f6; color: white; border-color: #60a5fa; box-shadow: 0 0 8px rgba(59,130,246,0.5); }
+        .ppt-actions { display: flex; gap: 6px; align-items: center; }
+        .ppt-actions button {
+            padding: 6px 11px;
+            border: none;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            color: white;
+        }
+        .ppt-stage {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 18px 24px;
+            overflow-y: auto;
+        }
+        .ppt-slide {
+            width: 100%;
+            max-width: 1420px;
+            min-height: 680px;
+            background: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 1px solid #cbd5e1;
+        }
+        .slide-header {
+            background: linear-gradient(135deg, #1b263b 0%, #2b3f63 100%);
+            color: white;
+            padding: 18px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 4px solid #3b82f6;
+        }
+        .slide-header-left h2 { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 4px; }
+        .slide-header-left p { font-size: 12px; color: #cbd5e1; }
+        .slide-kpi-strip { display: flex; gap: 12px; }
+        .slide-kpi-box {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 7px 14px;
+            border-radius: 8px;
+            text-align: right;
+            min-width: 118px;
+        }
+        .slide-kpi-box span { display: block; font-size: 11px; color: #cbd5e1; margin-bottom: 2px; }
+        .slide-kpi-box strong { font-size: 18px; font-weight: 800; color: #ffffff; }
+
+        .slide-body {
+            flex: 1;
+            padding: 20px 26px;
+            background: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 14px;
+        }
+        .ppt-overview-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+            flex: 1;
+        }
+        .ppt-group-col {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.07);
+            border: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .ppt-group-banner {
+            padding: 10px 14px;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .ppt-group-banner h3 { font-size: 16px; font-weight: 800; }
+        .ppt-group-banner span { font-size: 11px; background: rgba(0,0,0,0.22); padding: 2px 8px; border-radius: 10px; font-weight: bold; }
+        .ppt-group-metrics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            background: #f1f5f9;
+            padding: 6px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: center;
+            font-size: 11px;
+        }
+        .ppt-group-metrics div b { display: block; font-size: 13px; color: #0f172a; margin-top: 1px; }
+        .ppt-mgr-list { padding: 10px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+        .ppt-mgr-card {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-left-width: 5px;
+            border-radius: 7px;
+            padding: 9px 11px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+        .ppt-mgr-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+            padding-bottom: 5px;
+            border-bottom: 1px dashed #e2e8f0;
+        }
+        .ppt-mgr-name { font-size: 15px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 6px; }
+        .ppt-rot-pill {
+            font-size: 11px;
+            background: #e0f2fe;
+            color: #0369a1;
+            padding: 2px 7px;
+            border-radius: 10px;
+            font-weight: 700;
+        }
+        .ppt-mgr-nums { font-size: 11px; color: #475569; font-weight: 700; margin-bottom: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+        .ppt-mgr-nums span { background: #f8fafc; padding: 2px 6px; border-radius: 4px; border: 1px solid #e2e8f0; }
+        .ppt-region-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+        .ppt-chip {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 6px;
+            border-radius: 4px;
+            background: #f1f5f9;
+            color: #1e293b;
+            border: 1px solid #cbd5e1;
+        }
+        .ppt-chip.major {
+            background: #fef2f2;
+            color: #991b1b;
+            border-color: #fecaca;
+        }
+
+        .ppt-detail-table { width: 100%; border-collapse: collapse; background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+        .ppt-detail-table th { background: #1e293b; color: white; padding: 10px 8px; font-size: 13px; border: 1px solid #334155; }
+        .ppt-detail-table td { padding: 9px 8px; font-size: 13px; border: 1px solid #cbd5e1; vertical-align: middle; }
+        .ppt-detail-table tbody tr { cursor: default; }
+        .ppt-detail-table tbody tr:hover { background: #f8fafc; }
+
+        .ppt-focus-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+            gap: 20px;
+            flex: 1;
+        }
+        .ppt-focus-card {
+            background: white;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            border-top-width: 6px;
+            padding: 18px 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .slide-footer {
+            background: #f1f5f9;
+            padding: 10px 28px;
+            border-top: 1px solid #cbd5e1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: #64748b;
+            font-weight: 600;
+        }
+
+        /* 모달 스타일 */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 2000; }
+        .modal-content { background: white; padding: 20px; border-radius: 8px; width: 420px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+        .modal-content.wide-modal { width: 780px; max-width: 95vw; max-height: 90vh; display: flex; flex-direction: column; }
+        .modal-content.save-modal { width: 540px; max-width: 95vw; max-height: 88vh; display: flex; flex-direction: column; }
+        .modal-content h2 { margin-bottom: 12px; font-size: 16px; color: #1b263b; display: flex; justify-content: space-between; align-items: center; }
+        .form-group { margin-bottom: 10px; }
+        .form-group label { display: block; font-size: 11px; margin-bottom: 3px; color: #555; font-weight: bold; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; }
+        .form-row { display: flex; gap: 8px; }
+        .form-row .form-group { flex: 1; }
+        .bulk-preview { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 4px; padding: 8px; font-size: 11px; color: #334155; margin-bottom: 12px; max-height: 90px; overflow-y: auto; line-height: 1.5; }
+        .modal-buttons { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 15px; }
+        .modal-buttons-right { display: flex; gap: 8px; margin-left: auto; }
+        .modal-buttons button { padding: 7px 14px; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: bold; }
+        .btn-save { background: #2b9348; color: white; }
+        .btn-cancel { background: #adb5bd; color: white; }
+        .btn-modal-del { background: #e63946; color: white; }
+
+        /* 저장 슬롯 관리 스타일 */
+        .save-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
+        .save-input-row { display: flex; gap: 6px; margin-top: 6px; }
+        .save-input-row input { flex: 1; padding: 7px 10px; border: 1px solid #94a3b8; border-radius: 4px; font-size: 13px; }
+        .save-input-row button { padding: 7px 14px; background: #2563eb; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 12px; white-space: nowrap; }
+        .slot-list { overflow-y: auto; flex: 1; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px; min-height: 140px; max-height: 260px; background: white; }
+        .slot-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid #f1f5f9; gap: 8px; }
+        .slot-item:last-child { border-bottom: none; }
+        .slot-info strong { font-size: 13px; color: #1e293b; display: block; }
+        .slot-info small { font-size: 11px; color: #64748b; }
+        .slot-actions { display: flex; gap: 4px; }
+        .slot-actions button { padding: 4px 8px; border: none; border-radius: 4px; font-size: 11px; font-weight: bold; cursor: pointer; color: white; }
+        .btn-slot-load { background: #0d9488; }
+        .btn-slot-overwrite { background: #475569; }
+        .btn-slot-del { background: #e11d48; }
+        .backup-row { display: flex; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0; justify-content: space-between; align-items: center; }
+        .backup-btns { display: flex; gap: 6px; }
+        .backup-btns button, .backup-btns label { padding: 6px 10px; border-radius: 4px; font-size: 12px; font-weight: bold; cursor: pointer; border: none; color: white; display: inline-flex; align-items: center; gap: 4px; }
+
+        /* 담당자 순위 비교 팝업 스타일 */
+        .rank-controls { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+        .sort-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+        .sort-btn { padding: 5px 10px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; }
+        .sort-btn.active { background: #1b263b; color: white; border-color: #1b263b; }
+        .rank-summary-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+        .rank-stat-box { background: #f1f5f9; padding: 8px 10px; border-radius: 5px; border-left: 3px solid #0077b6; }
+        .rank-stat-box small { display: block; font-size: 10px; color: #64748b; }
+        .rank-stat-box strong { font-size: 14px; color: #0f172a; }
+        .rank-table-wrap { overflow-y: auto; flex: 1; border: 1px solid #dee2e6; border-radius: 4px; }
+        .rank-table th { background: #1b263b; color: white; padding: 8px 6px; font-size: 12px; }
+        .rank-table td { padding: 8px 6px; font-size: 12px; }
+        .rank-table tbody tr { cursor: default; }
+        .rank-badge { display: inline-block; width: 22px; height: 22px; line-height: 22px; border-radius: 50%; font-weight: bold; font-size: 11px; text-align: center; background: #e2e8f0; color: #334155; }
+        .rank-1 { background: #fef08a; color: #854d0e; border: 1px solid #eab308; }
+        .rank-2 { background: #e2e8f0; color: #1e293b; border: 1px solid #94a3b8; }
+        .rank-3 { background: #fed7aa; color: #9a3412; border: 1px solid #f97316; }
+        .bar-bg { width: 100%; height: 6px; background: #e2e8f0; border-radius: 3px; margin-top: 3px; overflow: hidden; }
+        .bar-fill { height: 100%; border-radius: 3px; }
+
+        /* 인쇄(PDF 저장) 최적화 */
+        @media print {
+            body { background: white !important; height: auto !important; overflow: visible !important; }
+            header, .main-container, .ppt-toolbar, .cs3-container { display: none !important; }
+            .ppt-container { display: block !important; background: white !important; }
+            .ppt-stage { padding: 0 !important; }
+            .ppt-slide { box-shadow: none !important; border: none !important; max-width: 100% !important; min-height: auto !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-left">
+            <div class="center-switcher">
+                <button type="button" class="center-tab active gj" id="tab-gwangju" onclick="switchCenter('gwangju')">🏢 광주센터 (호남권)</button>
+                <button type="button" class="center-tab dj" id="tab-daejeon" onclick="switchCenter('daejeon')">🏢 대전센터 (충청권)</button>
+                <button type="button" class="center-tab cs3" id="tab-cs3" onclick="switchCenter('cs3')">📊 CS3팀 전체 센터 비교 요약</button>
+            </div>
+            <h1>
+                <span id="headerTitleText">광주센터 지역별 출장 & 섹터 재편성 대시보드</span>
+                <span class="cloud-badge offline" id="cloudSyncStatus" onclick="openCloudConfigModal()" title="클릭하여 Firebase 실시간 동기화 설정">🟡 로컬 모드 (클라우드 연결)</span>
+                <span class="save-badge" id="autoSaveStatus">✓ 자동저장됨</span>
+            </h1>
+        </div>
+        <div class="header-btns" id="centerActionBtns">
+            <button onclick="openCloudConfigModal()" style="background: #059669;" title="PC·스마트폰·팀원 실시간 공유 설정">☁️ 클라우드 설정</button>
+            <button id="btnTogglePptView" onclick="togglePptView()" style="background: #d97706; border: 1px solid #fbbf24;">📽️ 최종 섹터 PPT 보기</button>
+            <button onclick="openSaveModal()" style="background: #2563eb;">💾 저장 / 불러오기</button>
+            <label class="file-upload-btn" title="엑셀 파일을 업로드하여 수치를 업데이트합니다">
+                📂 엑셀 업로드
+                <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" style="display:none;" onchange="handleExcelUpload(event)">
+            </label>
+            <button onclick="openRankingModal()" style="background: #6a4c93;">📊 담당자별 순위 비교</button>
+            <button onclick="openBulkModal()" style="background: #f77f00;">🔄 담당자 일괄변경</button>
+            <button onclick="exportToExcel()" style="background: #2a9d8f;">📑 엑셀 내보내기</button>
+            <button onclick="openAddModal()" style="background: #2b9348;">+ 구역 추가</button>
+            <button onclick="resetData()" style="background: #e63946;">초기화</button>
+        </div>
+    </header>
+
+    <!-- [뷰 1] 센터별 대시보드 작업 화면 -->
+    <div class="main-container" id="dashboardView">
+        <!-- 좌측: 필터 및 데이터 표 -->
+        <div class="sidebar">
+            <div class="controls">
+                <select id="groupFilter" onchange="filterData()">
+                    <option value="">전체 그룹</option>
+                </select>
+                <select id="managerFilter" onchange="filterData()">
+                    <option value="">전체 담당자</option>
+                </select>
+                <input type="text" id="searchInput" placeholder="지역 검색..." onkeyup="filterData()" style="width: 100px;">
+            </div>
+
+            <div class="summary-cards">
+                <div class="card">
+                    <h3>SYSTEM 합계</h3>
+                    <p id="totalSystem">0</p>
+                </div>
+                <div class="card">
+                    <h3 id="tripCardLabel">출장 합계</h3>
+                    <p id="totalTrip">0</p>
+                </div>
+                <div class="card">
+                    <h3>발생률 (출장/Sys)</h3>
+                    <p id="avgDAvg">0.00</p>
+                </div>
+            </div>
+
+            <div style="overflow-y: auto; flex: 1;">
+                <table id="dataTable">
+                    <thead>
+                        <tr>
+                            <th>그룹</th>
+                            <th>담당자</th>
+                            <th>지역</th>
+                            <th>Sys</th>
+                            <th id="tripColHeader">출장</th>
+                            <th>출장/Sys</th>
+                            <th>관리</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 중앙: 실제 지도 및 시군구/읍면동 정밀 행정경계 시각화 영역 -->
+        <div class="map-section">
+            <div class="map-status" id="geoStatus">⏳ 대한민국 시·군·구 및 읍·면·동 정밀 경계 불러오는 중...</div>
+            <div id="real-map"></div>
+        </div>
+
+        <!-- 우측: 각조별 정렬된 섹터 드래그 설정 영역 -->
+        <div class="visual-section">
+            <div class="drag-notice" id="dragNoticeText">💡 <b>사용 팁:</b><br>1. <b>[☁️ 클라우드 설정]</b>에 Firebase를 연결하면 PC·스마트폰·팀원 화면이 <b>실시간 동기화</b>됩니다.<br>2. 구역 태그를 드래그하면 지도 색상이 즉시 바뀌며 CS3팀 요약에도 자동 반영됩니다.</div>
+            <div id="sectorContainer" style="flex: 1; overflow-y: auto;"></div>
+        </div>
+    </div>
+
+    <!-- [뷰 2] PPT형 최종 지역담당자 발표 페이지 -->
+    <div class="ppt-container" id="pptView">
+        <div class="ppt-toolbar">
+            <div class="ppt-slide-tabs" id="pptSlideTabs"></div>
+            <div class="ppt-actions">
+                <button type="button" style="background:#475569;" onclick="prevPptSlide()">◀ 이전</button>
+                <button type="button" style="background:#475569;" onclick="nextPptSlide()">다음 ▶</button>
+                <button type="button" style="background:#0284c7;" onclick="toggleFullscreenPpt()">🖥️ 전체화면</button>
+                <button type="button" style="background:#0d9488;" onclick="window.print()">🖨️ 인쇄/PDF</button>
+                <button type="button" style="background:#e11d48;" onclick="togglePptView()">✕ 편집 복귀</button>
+            </div>
+        </div>
+        <div class="ppt-stage">
+            <div class="ppt-slide" id="pptSlideCanvas"></div>
+        </div>
+    </div>
+
+    <!-- [뷰 3] CS3팀 전체 센터 비교 요약 페이지 -->
+    <div class="cs3-container" id="cs3SummaryView"></div>
+
+    <!-- Firebase 클라우드 실시간 동기화 설정 모달 -->
+    <div id="cloudModal" class="modal">
+        <div class="modal-content save-modal">
+            <h2>
+                <span>☁️ Firebase Firestore 실시간 동기화 설정</span>
+                <button type="button" class="btn-cancel" style="padding:4px 10px; font-size:12px;" onclick="closeCloudConfigModal()">닫기 ✕</button>
+            </h2>
+            <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:10px 12px; font-size:12px; color:#166534; line-height:1.55; margin-bottom:12px;">
+                <b>📌 연결 방법 (1분 설정):</b><br>
+                1. <a href="https://console.firebase.google.com" target="_blank" style="color:#0369a1; font-weight:bold;">Firebase 콘솔</a>에서 프로젝트 생성 → <b>Firestore Database</b> 생성(테스트 모드)<br>
+                2. 프로젝트 설정(⚙️) → <b>내 앱(웹 &lt;/&gt;)</b> 추가 후 나오는 <code>firebaseConfig = { ... }</code> 내용을 아래에 그대로 붙여넣고 <b>[연결 및 동기화 시작]</b>을 누르세요.
+            </div>
+            <div class="form-group">
+                <label>방(채널) ID (같은 방 ID를 쓰는 기기끼리 실시간 공유됨)</label>
+                <input type="text" id="cloudRoomId" value="gnservice_cs3_sector_live" placeholder="예: gnservice_cs3_sector_live">
+            </div>
+            <div class="form-group">
+                <label>Firebase Config 붙여넣기 (JS 객체 또는 JSON 형태 모두 지원)</label>
+                <textarea id="cloudConfigInput" rows="7" style="font-family:monospace; font-size:12px;" placeholder='{
+  apiKey: "AIzaSy...",
+  authDomain: "your-app.firebaseapp.com",
+  projectId: "your-app",
+  storageBucket: "your-app.appspot.com",
+  messagingSenderId: "123456789",
+  appId: "1:123456789:web:abcdef"
+}'></textarea>
+            </div>
+            <div id="cloudModalStatusMsg" style="font-size:12px; font-weight:bold; color:#0f766e; margin-bottom:8px;"></div>
+            <div class="modal-buttons">
+                <button type="button" class="btn-modal-del" onclick="disconnectFirebaseCloud()">연결 해제</button>
+                <div class="modal-buttons-right">
+                    <button type="button" class="btn-save" style="background:#0284c7;" onclick="forcePushAllToCloud()" title="내 PC의 현재 데이터를 클라우드로 즉시 덮어쓰기 업로드">⬆️ 현재 내 데이터로 덮어쓰기</button>
+                    <button type="button" class="btn-save" onclick="saveAndConnectFirebase()">연결 및 동기화 시작</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 저장 / 불러오기 관리 모달 -->
+    <div id="saveModal" class="modal">
+        <div class="modal-content save-modal">
+            <h2>
+                <span id="saveModalTitle">💾 섹터 재편성 안 저장 및 불러오기</span>
+                <button type="button" class="btn-cancel" style="padding:4px 10px; font-size:12px;" onclick="closeSaveModal()">닫기 ✕</button>
+            </h2>
+            <div class="save-box">
+                <label style="font-size:12px; font-weight:bold; color:#1e293b;">현재 작업 상태를 새 저장 슬롯에 보관</label>
+                <div class="save-input-row">
+                    <input type="text" id="saveSlotName" placeholder="저장 이름 입력 (예: 1안_균등배분, 2안_권역통합)">
+                    <button type="button" onclick="saveCurrentSlot()">현재 상태 저장</button>
+                </div>
+            </div>
+            <div style="font-size:12px; font-weight:bold; color:#334155; margin-bottom:6px;">📂 저장된 재편성 안 목록 (클릭하여 즉시 전환)</div>
+            <div class="slot-list" id="savedSlotList"></div>
+            <div class="backup-row">
+                <span style="font-size:11px; color:#64748b;">PC 파일 백업 (색상·배정 전체 포함)</span>
+                <div class="backup-btns">
+                    <button type="button" style="background:#0284c7;" onclick="exportBackupJson()">⬇️ 백업파일 저장(.json)</button>
+                    <label style="background:#475569;">
+                        ⬆️ 백업파일 불러오기
+                        <input type="file" accept=".json" style="display:none;" onchange="importBackupJson(event)">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 개별 지역 추가/수정 모달 -->
+    <div id="dataModal" class="modal">
+        <div class="modal-content">
+            <h2 id="modalTitle">지역 데이터 설정</h2>
+            <input type="hidden" id="mId">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>그룹 (섹터)</label>
+                    <input type="text" id="mGroup" list="existingGroupsList">
+                </div>
+                <div class="form-group">
+                    <label>Rotation</label>
+                    <input type="text" id="mRotation">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>담당자</label>
+                    <input type="text" id="mManager" list="existingManagersList">
+                </div>
+                <div class="form-group">
+                    <label>시도</label>
+                    <input type="text" id="mSido">
+                </div>
+            </div>
+            <div class="form-group"><label>지역구분 (시/군/구/동)</label><input type="text" id="mRegion"></div>
+            <div class="form-row">
+                <div class="form-group"><label>위도 (Lat)</label><input type="number" step="0.0001" id="mLat"></div>
+                <div class="form-group"><label>경도 (Lng)</label><input type="number" step="0.0001" id="mLng"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label>SYSTEM</label><input type="number" id="mSystem"></div>
+                <div class="form-group"><label id="mTripLabel">출장 건수</label><input type="number" id="mTrip"></div>
+            </div>
+            <div class="modal-buttons">
+                <button type="button" id="btnModalDelete" class="btn-modal-del" style="display:none;" onclick="deleteFromModal()">구역 삭제</button>
+                <div class="modal-buttons-right">
+                    <button type="button" class="btn-cancel" onclick="closeModal()">취소</button>
+                    <button type="button" class="btn-save" onclick="saveData()">저장</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 담당자 일괄 변경 모달 -->
+    <div id="bulkModal" class="modal">
+        <div class="modal-content">
+            <h2>🔄 담당지역 담당자 일괄 변경</h2>
+            <div class="form-group">
+                <label>변경 대상 기존 담당자</label>
+                <select id="bulkOldManager" onchange="updateBulkPreview()"></select>
+            </div>
+            <div class="bulk-preview" id="bulkTargetPreview"></div>
+            <div class="form-group">
+                <label>새 담당자 이름 (직접 입력 또는 기존 담당자 선택)</label>
+                <input type="text" id="bulkNewManager" list="existingManagersList" placeholder="예: 홍길동">
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>소속 섹터(그룹) 변경 (비워두면 기존 유지)</label>
+                    <input type="text" id="bulkNewGroup" list="existingGroupsList" placeholder="기존 그룹 유지">
+                </div>
+                <div class="form-group">
+                    <label>Rotation 변경 (비워두면 기존 유지)</label>
+                    <input type="text" id="bulkNewRotation" placeholder="기존 Rotation 유지">
+                </div>
+            </div>
+            <div class="modal-buttons">
+                <div class="modal-buttons-right">
+                    <button type="button" class="btn-cancel" onclick="closeBulkModal()">취소</button>
+                    <button type="button" class="btn-save" onclick="applyBulkManagerChange()">일괄 변경 적용</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 담당자별 순위 비교 요약 팝업 모달 -->
+    <div id="rankingModal" class="modal">
+        <div class="modal-content wide-modal">
+            <h2>
+                <span id="rankingModalTitle">📊 담당자별 SYSTEM · 출장 · D-Avg 순위 비교</span>
+                <button type="button" class="btn-cancel" style="padding:4px 10px; font-size:12px;" onclick="closeRankingModal()">닫기 ✕</button>
+            </h2>
+            <div class="rank-summary-bar" id="rankSummaryBar"></div>
+            <div class="rank-controls">
+                <div class="sort-btns">
+                    <button type="button" class="sort-btn active" id="sort-trip" onclick="renderRankingTable('trip')">🔥 출장 합계 순</button>
+                    <button type="button" class="sort-btn" id="sort-system" onclick="renderRankingTable('system')">🖥️ SYSTEM 합계 순</button>
+                    <button type="button" class="sort-btn" id="sort-davg" onclick="renderRankingTable('davg')">📈 일평균 D-Avg 순</button>
+                    <button type="button" class="sort-btn" id="sort-count" onclick="renderRankingTable('count')">📍 담당 구역 수 순</button>
+                </div>
+                <button type="button" onclick="exportRankingExcel()" style="padding:5px 10px; background:#2a9d8f; color:white; border:none; border-radius:4px; cursor:pointer; font-size:12px; font-weight:bold;">📥 순위표 엑셀 저장</button>
+            </div>
+            <div class="rank-table-wrap">
+                <table class="rank-table">
+                    <thead>
+                        <tr>
+                            <th style="width:52px;">순위</th>
+                            <th style="width:85px;">소속 그룹</th>
+                            <th style="width:90px;">담당자</th>
+                            <th style="width:70px;">구역 수</th>
+                            <th style="width:110px;">SYSTEM 합계</th>
+                            <th style="width:115px;" id="rankTripColHeader">출장 합계</th>
+                            <th style="width:85px;">일평균 D-Avg</th>
+                            <th>담당 지역 목록</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rankingTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <datalist id="existingManagersList"></datalist>
+    <datalist id="existingGroupsList"></datalist>

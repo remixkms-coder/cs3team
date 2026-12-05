@@ -808,3 +808,2400 @@
 
     <datalist id="existingManagersList"></datalist>
     <datalist id="existingGroupsList"></datalist>
+    <script>
+        // =========================================================
+        // [선택] 여기에 본인 Firebase 웹 앱 설정값을 직접 넣으면
+        //        깃허브 링크 접속 시 모든 팀원 기기에 자동 연결됩니다.
+        // =========================================================
+        const DEFAULT_FIREBASE_CONFIG = null;
+        /* 예시:
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "AIzaSy...",
+            authDomain: "your-project.firebaseapp.com",
+            projectId: "your-project",
+            storageBucket: "your-project.appspot.com",
+            messagingSenderId: "123456789",
+            appId: "1:123456789:web:abcdef"
+        };
+        */
+
+        const FIREBASE_CFG_STORAGE_KEY = 'gnservice_cs3_firebase_cfg_v1';
+        const FIREBASE_ROOM_STORAGE_KEY = 'gnservice_cs3_firebase_room_v1';
+        const CLIENT_SESSION_ID = 'client_' + Math.random().toString(36).slice(2, 10);
+
+        let fbDb = null;
+        let fbUnsubscribes = [];
+        let isCloudConnected = false;
+        let isApplyingRemoteUpdate = false;
+        let cloudSyncTimer = null;
+
+        // =========================================================
+        // 센터별 마스터 설정 (광주센터 / 대전센터)
+        // =========================================================
+        const CENTER_CONFIGS = {
+            gwangju: {
+                key: 'gwangju',
+                name: '광주센터',
+                tripMetricLabel: '25Y 상반기출장',
+                shortTripLabel: '상반기출장',
+                annualFactor: 2,
+                mapCenter: [35.38, 126.92],
+                mapZoom: 8,
+                defaultLat: 35.1595,
+                defaultLng: 126.8526,
+                defaultSido: '광주',
+                defaultGroup: '광주A',
+                defaultRotation: '김지석',
+                defaultManager: '이신엽',
+                pptSubTitle: '전 섹터(광주A·광주B·전남A·전남B·전북A·전북B·자재/전남) 담당 매니저 및 로테이션 배정 요약',
+                pptFooterNote: '지앤서비스 광주센터 | 지역별 출장 및 섹터 운영안 (각 조별 만근자 백업 체계)',
+                majorThreshold: 150,
+                storageDataKey: 'gwangju_2026_map_v11',
+                storageColorKey: 'gwangju_2026_group_colors_v11',
+                storageSlotsKey: 'gwangju_2026_saved_slots_v11',
+                groupOrder: ['광주A', '광주B', '전남A', '전남B', '전북A', '전북B', '자재/전남'],
+                defaultGroupColors: {
+                    '광주A': '#e63946',
+                    '광주B': '#f77f00',
+                    '전남A': '#2a9d8f',
+                    '전남B': '#0077b6',
+                    '전북A': '#6a4c93',
+                    '전북B': '#d62828',
+                    '자재/전남': '#457b9d'
+                },
+                defaultData: [
+                    // 광주A (김지석 / 이신엽)
+                    { id: 1, group: '광주A', rotation: '김지석', manager: '이신엽', sido: '광주', region: '남구', lat: 35.1329, lng: 126.9025, system: 195, trip: 109 },
+                    { id: 2, group: '광주A', rotation: '김지석', manager: '이신엽', sido: '광주', region: '동구', lat: 35.1461, lng: 126.9231, system: 78, trip: 89 },
+                    { id: 3, group: '광주A', rotation: '김지석', manager: '이신엽', sido: '광주', region: '북구', lat: 35.1742, lng: 126.9121, system: 338, trip: 321 },
+                    { id: 4, group: '광주A', rotation: '김지석', manager: '이신엽', sido: '전남', region: '장성군', lat: 35.3019, lng: 126.7847, system: 12, trip: 17 },
+                    { id: 5, group: '광주A', rotation: '김지석', manager: '이신엽', sido: '전북', region: '정읍시', lat: 35.5698, lng: 126.8559, system: 79, trip: 41 },
+                    { id: 6, group: '광주A', rotation: '김지석', manager: '이신엽', sido: '전북', region: '고창군', lat: 35.4358, lng: 126.7019, system: 41, trip: 23 },
+                    // 광주B (장주원 / 이덕섭)
+                    { id: 7, group: '광주B', rotation: '장주원', manager: '이덕섭', sido: '광주', region: '광산구', lat: 35.1396, lng: 126.7936, system: 415, trip: 404 },
+                    { id: 8, group: '광주B', rotation: '장주원', manager: '이덕섭', sido: '광주', region: '서구', lat: 35.1520, lng: 126.8895, system: 364, trip: 349 },
+                    // 전북A (박한종 / 배우경)
+                    { id: 9, group: '전북A', rotation: '박한종', manager: '배우경', sido: '충남', region: '서천군', lat: 36.0803, lng: 126.6913, system: 44, trip: 20 },
+                    { id: 10, group: '전북A', rotation: '박한종', manager: '배우경', sido: '전북', region: '군산시', lat: 35.9676, lng: 126.7368, system: 344, trip: 262 },
+                    { id: 11, group: '전북A', rotation: '박한종', manager: '배우경', sido: '전북', region: '익산시', lat: 35.9483, lng: 126.9577, system: 357, trip: 257 },
+                    { id: 12, group: '전북A', rotation: '박한종', manager: '배우경', sido: '전북', region: '김제시', lat: 35.8036, lng: 126.8807, system: 78, trip: 44 },
+                    { id: 13, group: '전북A', rotation: '박한종', manager: '배우경', sido: '전북', region: '부안군', lat: 35.7316, lng: 126.7330, system: 51, trip: 17 },
+                    // 전북B (박한종 / 배우길)
+                    { id: 14, group: '전북B', rotation: '박한종', manager: '배우길', sido: '전북', region: '완주군', lat: 35.9048, lng: 127.1620, system: 139, trip: 84 },
+                    { id: 15, group: '전북B', rotation: '박한종', manager: '배우길', sido: '전북', region: '진안군', lat: 35.7917, lng: 127.4248, system: 10, trip: 4 },
+                    { id: 16, group: '전북B', rotation: '박한종', manager: '배우길', sido: '전북', region: '임실군', lat: 35.6178, lng: 127.2891, system: 12, trip: 4 },
+                    { id: 17, group: '전북B', rotation: '박한종', manager: '배우길', sido: '전북', region: '장수군', lat: 35.6473, lng: 127.5215, system: 13, trip: 15 },
+                    // 전남B (장주원 / 김동현)
+                    { id: 18, group: '전남B', rotation: '장주원', manager: '김동현', sido: '전남', region: '목포시', lat: 34.8118, lng: 126.3922, system: 222, trip: 210 },
+                    { id: 19, group: '전남B', rotation: '장주원', manager: '김동현', sido: '전남', region: '무안군', lat: 34.9904, lng: 126.4817, system: 116, trip: 72 },
+                    { id: 20, group: '전남B', rotation: '장주원', manager: '김동현', sido: '전남', region: '함평군', lat: 35.0659, lng: 126.5166, system: 27, trip: 12 },
+                    { id: 21, group: '전남B', rotation: '장주원', manager: '김동현', sido: '전남', region: '나주시', lat: 35.0158, lng: 126.7108, system: 81, trip: 44 },
+                    { id: 22, group: '전남B', rotation: '장주원', manager: '김동현', sido: '전남', region: '신안군', lat: 34.8336, lng: 126.3513, system: 9, trip: 1 },
+                    { id: 23, group: '전남B', rotation: '장주원', manager: '김동현', sido: '전남', region: '영암군', lat: 34.8002, lng: 126.6968, system: 17, trip: 5 },
+                    { id: 24, group: '전남B', rotation: '장주원', manager: '김동현', sido: '전남', region: '해남군', lat: 34.5711, lng: 126.5989, system: 67, trip: 54 },
+                    { id: 25, group: '전남B', rotation: '장주원', manager: '김동현', sido: '전남', region: '강진군', lat: 34.6420, lng: 126.7672, system: 31, trip: 7 },
+                    { id: 26, group: '전남B', rotation: '장주원', manager: '김동현', sido: '전남', region: '완도군', lat: 34.3110, lng: 126.7550, system: 42, trip: 30 },
+                    // 전남A (김지석 / 이경헌)
+                    { id: 27, group: '전남A', rotation: '김지석', manager: '이경헌', sido: '전남', region: '광양시', lat: 34.9407, lng: 127.6959, system: 184, trip: 180 },
+                    { id: 28, group: '전남A', rotation: '김지석', manager: '이경헌', sido: '전남', region: '여수시', lat: 34.7604, lng: 127.6622, system: 329, trip: 338 },
+                    // 자재/전남 (김선준 / 정진욱)
+                    { id: 29, group: '자재/전남', rotation: '김선준', manager: '정진욱', sido: '전북', region: '담양군', lat: 35.3211, lng: 126.9881, system: 17, trip: 40 },
+                    { id: 30, group: '자재/전남', rotation: '김선준', manager: '정진욱', sido: '전북', region: '순창군', lat: 35.3744, lng: 127.1375, system: 9, trip: 1 },
+                    { id: 31, group: '자재/전남', rotation: '김선준', manager: '정진욱', sido: '전남', region: '화순군', lat: 35.0645, lng: 126.9865, system: 26, trip: 32 },
+                    { id: 32, group: '자재/전남', rotation: '김선준', manager: '정진욱', sido: '전북', region: '곡성군', lat: 35.2820, lng: 127.2919, system: 34, trip: 19 },
+                    { id: 33, group: '자재/전남', rotation: '김선준', manager: '정진욱', sido: '전북', region: '남원시', lat: 35.4164, lng: 127.3904, system: 117, trip: 25 },
+                    { id: 34, group: '자재/전남', rotation: '김선준', manager: '정진욱', sido: '전남', region: '구례군', lat: 35.2025, lng: 127.4628, system: 22, trip: 13 },
+                    { id: 35, group: '자재/전남', rotation: '김선준', manager: '정진욱', sido: '전남', region: '순천시', lat: 34.9506, lng: 127.4872, system: 292, trip: 293 },
+                    { id: 36, group: '자재/전남', rotation: '김선준', manager: '정진욱', sido: '전남', region: '벌교', lat: 34.8442, lng: 127.3401, system: 9, trip: 8 }
+                ]
+            },
+            daejeon: {
+                key: 'daejeon',
+                name: '대전센터',
+                tripMetricLabel: '25Y 출장',
+                shortTripLabel: '25Y 출장',
+                annualFactor: 1,
+                mapCenter: [36.52, 127.18],
+                mapZoom: 8,
+                defaultLat: 36.3504,
+                defaultLng: 127.3845,
+                defaultSido: '대전',
+                defaultGroup: '대전',
+                defaultRotation: '신동승',
+                defaultManager: '김명석',
+                pptSubTitle: '전 섹터(충남·아산·천안·충북·청주·청주2·세종·대전·대전2) 담당 매니저 및 로테이션 배정 요약',
+                pptFooterNote: '지앤서비스 대전센터 | 지역별 출장 및 섹터 운영안 (자재·교육·조이마루: 황재환 / All Rotation: 박한종)',
+                majorThreshold: 300,
+                storageDataKey: 'daejeon_2026_map_v11',
+                storageColorKey: 'daejeon_2026_group_colors_v11',
+                storageSlotsKey: 'daejeon_2026_saved_slots_v11',
+                groupOrder: ['충남', '아산', '천안', '충북', '청주', '청주2', '세종', '대전', '대전2'],
+                defaultGroupColors: {
+                    '충남': '#e63946',
+                    '아산': '#f77f00',
+                    '천안': '#fcbf49',
+                    '충북': '#2a9d8f',
+                    '청주': '#0077b6',
+                    '청주2': '#4361ee',
+                    '세종': '#7209b7',
+                    '대전': '#d62828',
+                    '대전2': '#6d597a'
+                },
+                defaultData: [
+                    // 충남 (황재환 / 엄지석)
+                    { id: 1, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '태안군', lat: 36.7456, lng: 126.2979, system: 51, trip: 80 },
+                    { id: 2, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '서산시', lat: 36.7849, lng: 126.4503, system: 272, trip: 299 },
+                    { id: 3, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '당진시', lat: 36.8898, lng: 126.6459, system: 216, trip: 275 },
+                    { id: 4, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '홍성군', lat: 36.6013, lng: 126.6608, system: 74, trip: 104 },
+                    { id: 5, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '보령시', lat: 36.3335, lng: 126.6129, system: 112, trip: 93 },
+                    { id: 6, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '예산군', lat: 36.6824, lng: 126.8483, system: 36, trip: 13 },
+                    { id: 7, group: '충남', rotation: '황재환', manager: '엄지석', sido: '충남', region: '청양군', lat: 36.4591, lng: 126.8022, system: 6, trip: 5 },
+                    // 아산 (김명우 / 김학현)
+                    { id: 8, group: '아산', rotation: '김명우', manager: '김학현', sido: '충남', region: '아산시', lat: 36.7898, lng: 127.0018, system: 603, trip: 1108 },
+                    { id: 9, group: '아산', rotation: '김명우', manager: '김학현', sido: '충남', region: '천안 일부', lat: 36.8280, lng: 127.1180, system: 133, trip: 203 },
+                    // 천안 (김명우 / 김동우)
+                    { id: 10, group: '천안', rotation: '김명우', manager: '김동우', sido: '충남', region: '천안시', lat: 36.8151, lng: 127.1539, system: 790, trip: 1504 },
+                    // 충북 (이근석 / 유창화)
+                    { id: 11, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '진천군', lat: 36.8554, lng: 127.4355, system: 134, trip: 208 },
+                    { id: 12, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '음성군', lat: 36.9403, lng: 127.6905, system: 149, trip: 304 },
+                    { id: 13, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '증평군', lat: 36.7853, lng: 127.5814, system: 28, trip: 37 },
+                    { id: 14, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '충주시', lat: 36.9910, lng: 127.9259, system: 227, trip: 342 },
+                    { id: 15, group: '충북', rotation: '이근석', manager: '유창화', sido: '경기', region: '장호원읍', lat: 37.1145, lng: 127.6322, system: 34, trip: 50 },
+                    { id: 16, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '괴산군', lat: 36.8153, lng: 127.7866, system: 7, trip: 9 },
+                    { id: 17, group: '충북', rotation: '이근석', manager: '유창화', sido: '충북', region: '청원구 오창, 북이', lat: 36.7150, lng: 127.4350, system: 60, trip: 160 },
+                    // 청주 (이근석 / 유승환)
+                    { id: 18, group: '청주', rotation: '이근석', manager: '유승환', sido: '충북', region: '상당구', lat: 36.6150, lng: 127.5250, system: 239, trip: 464 },
+                    { id: 19, group: '청주', rotation: '이근석', manager: '유승환', sido: '충북', region: '서원구', lat: 36.5850, lng: 127.4550, system: 306, trip: 506 },
+                    { id: 20, group: '청주', rotation: '이근석', manager: '유승환', sido: '충북', region: '청원구 오창, 북이 제외', lat: 36.6550, lng: 127.4950, system: 210, trip: 425 },
+                    // 청주2 (박한종 / 이근석)
+                    { id: 21, group: '청주2', rotation: '박한종', manager: '이근석', sido: '충북', region: '흥덕구', lat: 36.6350, lng: 127.4150, system: 459, trip: 830 },
+                    { id: 22, group: '청주2', rotation: '박한종', manager: '이근석', sido: '충북', region: '보은군', lat: 36.4894, lng: 127.7295, system: 31, trip: 27 },
+                    { id: 23, group: '청주2', rotation: '박한종', manager: '이근석', sido: '대전', region: '대전 관평동', lat: 36.4250, lng: 127.3920, system: 33, trip: 34 },
+                    { id: 24, group: '청주2', rotation: '박한종', manager: '이근석', sido: '대전', region: '대전 신탄진', lat: 36.4480, lng: 127.4310, system: 6, trip: 11 },
+                    { id: 25, group: '청주2', rotation: '박한종', manager: '이근석', sido: '대전', region: '대전 상서동', lat: 36.4320, lng: 127.4180, system: 10, trip: 21 },
+                    { id: 26, group: '청주2', rotation: '박한종', manager: '이근석', sido: '세종', region: '세종 조치원', lat: 36.6012, lng: 127.2985, system: 30, trip: 63 },
+                    // 세종 (신동승 / 이선학)
+                    { id: 27, group: '세종', rotation: '신동승', manager: '이선학', sido: '세종', region: '세종 조치원 제외', lat: 36.4801, lng: 127.2890, system: 401, trip: 742 },
+                    { id: 28, group: '세종', rotation: '신동승', manager: '이선학', sido: '충남', region: '계룡시', lat: 36.2746, lng: 127.2486, system: 27, trip: 47 },
+                    { id: 29, group: '세종', rotation: '신동승', manager: '이선학', sido: '충남', region: '공주시', lat: 36.4465, lng: 127.1190, system: 50, trip: 83 },
+                    { id: 30, group: '세종', rotation: '신동승', manager: '이선학', sido: '충남', region: '논산시', lat: 36.1872, lng: 127.0987, system: 90, trip: 154 },
+                    { id: 31, group: '세종', rotation: '신동승', manager: '이선학', sido: '충남', region: '부여군', lat: 36.2757, lng: 126.9098, system: 60, trip: 73 },
+                    { id: 32, group: '세종', rotation: '신동승', manager: '이선학', sido: '대전', region: '대전 둔곡동', lat: 36.4420, lng: 127.3650, system: 5, trip: 3 },
+                    { id: 33, group: '세종', rotation: '신동승', manager: '이선학', sido: '대전', region: '대전 신성동', lat: 36.3880, lng: 127.3520, system: 11, trip: 47 },
+                    // 대전 (신동승 / 김명석)
+                    { id: 34, group: '대전', rotation: '신동승', manager: '김명석', sido: '대전', region: '대전', lat: 36.3504, lng: 127.3845, system: 836, trip: 1102 },
+                    { id: 35, group: '대전', rotation: '신동승', manager: '김명석', sido: '전북', region: '전북 무주군', lat: 36.0068, lng: 127.6608, system: 25, trip: 23 },
+                    { id: 36, group: '대전', rotation: '신동승', manager: '김명석', sido: '충남', region: '금산군', lat: 36.1088, lng: 127.4882, system: 19, trip: 8 },
+                    { id: 37, group: '대전', rotation: '신동승', manager: '김명석', sido: '충북', region: '영동군', lat: 36.1750, lng: 127.7834, system: 14, trip: 17 },
+                    { id: 38, group: '대전', rotation: '신동승', manager: '김명석', sido: '충북', region: '옥천군', lat: 36.3063, lng: 127.5714, system: 25, trip: 59 },
+                    // 대전2 (자재·백업 / 황재환)
+                    { id: 39, group: '대전2', rotation: '자재/백업', manager: '황재환', sido: '대전', region: '관저동 외20', lat: 36.3020, lng: 127.3350, system: 384, trip: 444 }
+                ]
+            }
+        };
+
+        let activeCenterKey = localStorage.getItem('active_center_key_v1') || 'gwangju';
+        let cfg = CENTER_CONFIGS[activeCenterKey === 'cs3' ? 'gwangju' : activeCenterKey];
+
+        let tableData = [];
+        let groupColors = {};
+        let savedSlots = [];
+        let map, geoJsonMuni = null, geoJsonSub = null, geoLayer = null, subGeoLayer = null, markerLayerGroup = null;
+        let currentRankSort = 'trip';
+        let isPptMode = false;
+        let currentPptSlideIndex = 0;
+        let cs3SortKey = 'annualTrip';
+
+        // =========================================================
+        // Firebase Firestore 실시간 클라우드 동기화 엔진
+        // =========================================================
+        function updateCloudBadgeUI(connected, labelText = '') {
+            isCloudConnected = connected;
+            const badge = document.getElementById('cloudSyncStatus');
+            if (!badge) return;
+            if (connected) {
+                badge.classList.remove('offline');
+                badge.innerText = labelText || '🟢 클라우드 실시간 동기화됨';
+            } else {
+                badge.classList.add('offline');
+                badge.innerText = labelText || '🟡 로컬 모드 (클라우드 연결)';
+            }
+        }
+
+        function parseFirebaseConfigInput(rawText) {
+            const trimmed = rawText.trim();
+            if (!trimmed) return null;
+            try {
+                return JSON.parse(trimmed);
+            } catch (e) {
+                const objMatch = trimmed.match(/\{[\s\S]*\}/);
+                if (!objMatch) throw new Error('중괄호({ ... }) 형태의 설정값을 찾을 수 없습니다.');
+                const jsonReady = objMatch[0]
+                    .replace(/\/\/.*$/gm, '')
+                    .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+                    .replace(/'/g, '"')
+                    .replace(/,\s*}/g, '}');
+                return JSON.parse(jsonReady);
+            }
+        }
+
+        function getActiveRoomId() {
+            return (localStorage.getItem(FIREBASE_ROOM_STORAGE_KEY) || 'gnservice_cs3_sector_live').trim() || 'gnservice_cs3_sector_live';
+        }
+
+        function initFirebaseSync(configObj, roomId) {
+            if (!configObj || !configObj.projectId || !configObj.apiKey) {
+                updateCloudBadgeUI(false);
+                return false;
+            }
+            if (typeof firebase === 'undefined') {
+                updateCloudBadgeUI(false, '🔴 Firebase SDK 로드 실패');
+                return false;
+            }
+
+            try {
+                fbUnsubscribes.forEach(unsub => { try { unsub(); } catch (e) {} });
+                fbUnsubscribes = [];
+
+                let app;
+                if (firebase.apps && firebase.apps.length > 0) {
+                    app = firebase.apps[0];
+                    if (app.options.projectId !== configObj.projectId) {
+                        app = firebase.initializeApp(configObj, 'app_' + Date.now());
+                    }
+                } else {
+                    app = firebase.initializeApp(configObj);
+                }
+
+                fbDb = firebase.firestore(app);
+                updateCloudBadgeUI(true, `🟢 실시간 연결됨 (${roomId})`);
+
+                ['gwangju', 'daejeon'].forEach(cKey => {
+                    const docRef = fbDb.collection('cs3_sector_rooms').doc(roomId).collection('centers').doc(cKey);
+                    const unsub = docRef.onSnapshot(snap => {
+                        if (!snap.exists) {
+                            pushCenterToCloud(cKey);
+                            return;
+                        }
+                        const remote = snap.data();
+                        if (!remote || remote.updatedBy === CLIENT_SESSION_ID) return;
+
+                        isApplyingRemoteUpdate = true;
+                        const cCfg = CENTER_CONFIGS[cKey];
+
+                        if (Array.isArray(remote.tableData)) {
+                            localStorage.setItem(cCfg.storageDataKey, JSON.stringify(remote.tableData));
+                            if (activeCenterKey === cKey) tableData = remote.tableData;
+                        }
+                        if (remote.groupColors) {
+                            localStorage.setItem(cCfg.storageColorKey, JSON.stringify(remote.groupColors));
+                            if (activeCenterKey === cKey) groupColors = remote.groupColors;
+                        }
+                        if (Array.isArray(remote.savedSlots)) {
+                            localStorage.setItem(cCfg.storageSlotsKey, JSON.stringify(remote.savedSlots));
+                            if (activeCenterKey === cKey) savedSlots = remote.savedSlots;
+                        }
+                        if (remote.periodMeta) {
+                            cCfg.tripMetricLabel = remote.periodMeta.tripMetricLabel || cCfg.tripMetricLabel;
+                            cCfg.shortTripLabel = remote.periodMeta.shortTripLabel || cCfg.shortTripLabel;
+                            cCfg.annualFactor = remote.periodMeta.annualFactor || cCfg.annualFactor;
+                            localStorage.setItem(`${cCfg.storageDataKey}_meta`, JSON.stringify(remote.periodMeta));
+                        }
+
+                        const now = new Date();
+                        const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+                        const badge = document.getElementById('autoSaveStatus');
+                        if (badge) badge.innerText = `🔄 다른 기기 변경 반영 (${timeStr})`;
+
+                        if (activeCenterKey === 'cs3') {
+                            renderCs3SummaryView();
+                        } else if (activeCenterKey === cKey) {
+                            document.getElementById('tripCardLabel').innerText = `${cfg.shortTripLabel} 합계`;
+                            document.getElementById('tripColHeader').innerText = cfg.shortTripLabel;
+                            filterData();
+                            if (isPptMode) renderPptView();
+                            if (document.getElementById('saveModal').style.display === 'flex') renderSavedSlots();
+                        }
+                        isApplyingRemoteUpdate = false;
+                    }, err => {
+                        console.error('Firestore 실시간 수신 오류:', err);
+                        updateCloudBadgeUI(false, '🔴 클라우드 권한/네트워크 오류');
+                    });
+
+                    fbUnsubscribes.push(unsub);
+                });
+
+                return true;
+            } catch (err) {
+                console.error('Firebase 초기화 실패:', err);
+                updateCloudBadgeUI(false, '🔴 설정 오류 (클릭 확인)');
+                return false;
+            }
+        }
+
+        function pushCenterToCloud(cKey) {
+            if (!fbDb || !isCloudConnected || isApplyingRemoteUpdate) return;
+            const roomId = getActiveRoomId();
+            const cCfg = CENTER_CONFIGS[cKey];
+
+            const dataToSave = (activeCenterKey === cKey)
+                ? tableData
+                : (JSON.parse(localStorage.getItem(cCfg.storageDataKey)) || cCfg.defaultData);
+            const colorsToSave = (activeCenterKey === cKey)
+                ? groupColors
+                : (JSON.parse(localStorage.getItem(cCfg.storageColorKey)) || cCfg.defaultGroupColors);
+            const slotsToSave = (activeCenterKey === cKey)
+                ? savedSlots
+                : (JSON.parse(localStorage.getItem(cCfg.storageSlotsKey)) || []);
+
+            const docRef = fbDb.collection('cs3_sector_rooms').doc(roomId).collection('centers').doc(cKey);
+            docRef.set({
+                tableData: dataToSave,
+                groupColors: colorsToSave,
+                savedSlots: slotsToSave,
+                periodMeta: {
+                    tripMetricLabel: cCfg.tripMetricLabel,
+                    shortTripLabel: cCfg.shortTripLabel,
+                    annualFactor: cCfg.annualFactor
+                },
+                updatedBy: CLIENT_SESSION_ID,
+                updatedAt: new Date().toISOString()
+            }).catch(err => {
+                console.error('Firestore 저장 실패:', err);
+                updateCloudBadgeUI(false, '🔴 클라우드 저장 실패');
+            });
+        }
+
+        function scheduleCloudSync(cKeys = null) {
+            if (!fbDb || !isCloudConnected || isApplyingRemoteUpdate) return;
+            const targets = cKeys || (activeCenterKey === 'cs3' ? ['gwangju', 'daejeon'] : [activeCenterKey]);
+            clearTimeout(cloudSyncTimer);
+            cloudSyncTimer = setTimeout(() => {
+                targets.forEach(k => pushCenterToCloud(k));
+            }, 350);
+        }
+
+        function openCloudConfigModal() {
+            const savedCfg = localStorage.getItem(FIREBASE_CFG_STORAGE_KEY);
+            document.getElementById('cloudRoomId').value = getActiveRoomId();
+            document.getElementById('cloudConfigInput').value = savedCfg
+                ? JSON.stringify(JSON.parse(savedCfg), null, 2)
+                : (DEFAULT_FIREBASE_CONFIG ? JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2) : '');
+            document.getElementById('cloudModalStatusMsg').innerText = isCloudConnected
+                ? `✅ 현재 [${getActiveRoomId()}] 채널에 실시간 연결되어 있습니다.`
+                : 'ℹ️ 현재는 이 기기(브라우저)에만 저장되는 로컬 모드입니다.';
+            document.getElementById('cloudModal').style.display = 'flex';
+        }
+
+        function closeCloudConfigModal() {
+            document.getElementById('cloudModal').style.display = 'none';
+        }
+
+        function saveAndConnectFirebase() {
+            const roomId = document.getElementById('cloudRoomId').value.trim() || 'gnservice_cs3_sector_live';
+            const rawCfg = document.getElementById('cloudConfigInput').value;
+            try {
+                const parsed = parseFirebaseConfigInput(rawCfg);
+                if (!parsed || !parsed.apiKey || !parsed.projectId) {
+                    alert('올바른 Firebase 설정(apiKey, projectId 포함)을 입력해 주세요.');
+                    return;
+                }
+                localStorage.setItem(FIREBASE_CFG_STORAGE_KEY, JSON.stringify(parsed));
+                localStorage.setItem(FIREBASE_ROOM_STORAGE_KEY, roomId);
+
+                const ok = initFirebaseSync(parsed, roomId);
+                if (ok) {
+                    closeCloudConfigModal();
+                    alert(`✅ Firebase 클라우드 [${roomId}] 채널에 연결되었습니다!\n이제 같은 방 ID로 접속한 PC·스마트폰 화면이 실시간으로 동기화됩니다.`);
+                }
+            } catch (e) {
+                alert('설정값 형식 오류: ' + e.message);
+            }
+        }
+
+        function forcePushAllToCloud() {
+            if (!isCloudConnected || !fbDb) {
+                alert('먼저 [연결 및 동기화 시작] 버튼으로 클라우드에 연결해 주세요.');
+                return;
+            }
+            if (!confirm('현재 내 기기의 광주·대전센터 데이터로 클라우드 데이터를 덮어쓰시겠습니까?\n(연결된 모든 팀원 기기도 현재 화면 상태로 동기화됩니다)')) return;
+            pushCenterToCloud('gwangju');
+            pushCenterToCloud('daejeon');
+            alert('✅ 현재 기기의 최신 데이터를 클라우드에 업로드했습니다.');
+        }
+
+        function disconnectFirebaseCloud() {
+            fbUnsubscribes.forEach(unsub => { try { unsub(); } catch (e) {} });
+            fbUnsubscribes = [];
+            fbDb = null;
+            localStorage.removeItem(FIREBASE_CFG_STORAGE_KEY);
+            updateCloudBadgeUI(false);
+            closeCloudConfigModal();
+            alert('클라우드 동기화가 해제되고 로컬 모드로 전환되었습니다.');
+        }
+
+        // =========================================================
+        // 센터 상태 관리 및 로컬+클라우드 통합 저장
+        // =========================================================
+        function restoreSavedPeriodMeta() {
+            ['gwangju', 'daejeon'].forEach(k => {
+                const c = CENTER_CONFIGS[k];
+                const metaRaw = localStorage.getItem(`${c.storageDataKey}_meta`);
+                if (metaRaw) {
+                    try {
+                        const m = JSON.parse(metaRaw);
+                        if (m.tripMetricLabel) c.tripMetricLabel = m.tripMetricLabel;
+                        if (m.shortTripLabel) c.shortTripLabel = m.shortTripLabel;
+                        if (m.annualFactor) c.annualFactor = m.annualFactor;
+                    } catch (e) {}
+                }
+            });
+        }
+
+        function getCenterStoredSnapshot(cKey) {
+            const c = CENTER_CONFIGS[cKey];
+            const data = JSON.parse(localStorage.getItem(c.storageDataKey)) || JSON.parse(JSON.stringify(c.defaultData));
+            const colors = JSON.parse(localStorage.getItem(c.storageColorKey)) || { ...c.defaultGroupColors };
+            return { cfg: c, data, colors };
+        }
+
+        function loadCenterState(centerKey) {
+            activeCenterKey = centerKey;
+            localStorage.setItem('active_center_key_v1', centerKey);
+
+            document.getElementById('tab-gwangju').classList.toggle('active', centerKey === 'gwangju');
+            document.getElementById('tab-daejeon').classList.toggle('active', centerKey === 'daejeon');
+            document.getElementById('tab-cs3').classList.toggle('active', centerKey === 'cs3');
+
+            if (centerKey === 'cs3') {
+                isPptMode = false;
+                document.getElementById('dashboardView').style.display = 'none';
+                document.getElementById('pptView').style.display = 'none';
+                document.getElementById('cs3SummaryView').style.display = 'flex';
+                document.getElementById('centerActionBtns').style.display = 'none';
+                document.getElementById('headerTitleText').innerText = 'CS3팀 전체 센터(광주·대전) 통합 비교 요약';
+                renderCs3SummaryView();
+                return;
+            }
+
+            document.getElementById('cs3SummaryView').style.display = 'none';
+            document.getElementById('centerActionBtns').style.display = 'flex';
+            if (isPptMode) {
+                document.getElementById('dashboardView').style.display = 'none';
+                document.getElementById('pptView').style.display = 'flex';
+            } else {
+                document.getElementById('pptView').style.display = 'none';
+                document.getElementById('dashboardView').style.display = 'flex';
+            }
+
+            cfg = CENTER_CONFIGS[centerKey];
+            tableData = JSON.parse(localStorage.getItem(cfg.storageDataKey)) || JSON.parse(JSON.stringify(cfg.defaultData));
+            groupColors = JSON.parse(localStorage.getItem(cfg.storageColorKey)) || { ...cfg.defaultGroupColors };
+            savedSlots = JSON.parse(localStorage.getItem(cfg.storageSlotsKey)) || [];
+
+            document.getElementById('headerTitleText').innerText = `${cfg.name} 지역별 출장 & 섹터 재편성 대시보드`;
+            document.getElementById('tripCardLabel').innerText = `${cfg.shortTripLabel} 합계`;
+            document.getElementById('tripColHeader').innerText = cfg.shortTripLabel;
+            document.getElementById('saveModalTitle').innerText = `💾 ${cfg.name} 섹터 재편성 안 저장 및 불러오기`;
+            document.getElementById('mTripLabel').innerText = `${cfg.tripMetricLabel} 건수`;
+            document.getElementById('rankingModalTitle').innerText = `📊 ${cfg.name} 담당자별 SYSTEM · 출장 · D-Avg 순위 비교`;
+            document.getElementById('sort-trip').innerText = `🔥 ${cfg.shortTripLabel} 합계 순`;
+            document.getElementById('rankTripColHeader').innerText = `${cfg.shortTripLabel} 합계`;
+
+            document.getElementById('groupFilter').value = '';
+            document.getElementById('managerFilter').value = '';
+            document.getElementById('searchInput').value = '';
+            currentPptSlideIndex = 0;
+        }
+
+        function switchCenter(centerKey) {
+            if (activeCenterKey === centerKey) return;
+            loadCenterState(centerKey);
+            if (centerKey !== 'cs3') {
+                if (map) {
+                    setTimeout(() => {
+                        map.invalidateSize();
+                        map.flyTo(cfg.mapCenter, cfg.mapZoom, { duration: 0.7 });
+                    }, 60);
+                }
+                filterData();
+            }
+        }
+
+        function persistState(label = '자동저장됨', syncTargets = null) {
+            if (activeCenterKey !== 'cs3') {
+                localStorage.setItem(cfg.storageDataKey, JSON.stringify(tableData));
+                localStorage.setItem(cfg.storageColorKey, JSON.stringify(groupColors));
+                localStorage.setItem(cfg.storageSlotsKey, JSON.stringify(savedSlots));
+            }
+            const badge = document.getElementById('autoSaveStatus');
+            if (badge) {
+                const now = new Date();
+                const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+                badge.innerText = `✓ ${label} (${timeStr})`;
+            }
+            scheduleCloudSync(syncTargets);
+            if (isPptMode) renderPptView();
+        }
+
+        // =========================================================
+        // [뷰 3] CS3팀 전체 센터 비교 요약 렌더링
+        // =========================================================
+        function buildCenterStats(cKey) {
+            const { cfg: c, data, colors } = getCenterStoredSnapshot(cKey);
+            const totalSys = data.reduce((s, d) => s + Number(d.system), 0);
+            const rawTrip = data.reduce((s, d) => s + Number(d.trip), 0);
+            const annualTrip = Math.round(rawTrip * c.annualFactor);
+            const managersSet = new Set(data.map(d => d.manager));
+            const mgrCount = managersSet.size || 1;
+
+            const sectorMap = {};
+            data.forEach(item => {
+                if (!sectorMap[item.group]) {
+                    sectorMap[item.group] = {
+                        group: item.group,
+                        color: colors[item.group] || '#415a77',
+                        system: 0,
+                        rawTrip: 0,
+                        annualTrip: 0,
+                        managers: new Set()
+                    };
+                }
+                sectorMap[item.group].system += Number(item.system);
+                sectorMap[item.group].rawTrip += Number(item.trip);
+                sectorMap[item.group].annualTrip += Math.round(Number(item.trip) * c.annualFactor);
+                sectorMap[item.group].managers.add(item.manager);
+            });
+
+            const sectors = Object.values(sectorMap).sort((a, b) => {
+                const iA = c.groupOrder.indexOf(a.group);
+                const iB = c.groupOrder.indexOf(b.group);
+                return (iA === -1 ? 99 : iA) - (iB === -1 ? 99 : iB);
+            });
+
+            const mgrMap = {};
+            data.forEach(item => {
+                const key = `${cKey}__${item.manager}`;
+                if (!mgrMap[key]) {
+                    mgrMap[key] = {
+                        centerKey: cKey,
+                        centerName: c.name,
+                        manager: item.manager,
+                        groups: new Set(),
+                        rotations: new Set(),
+                        regions: [],
+                        system: 0,
+                        rawTrip: 0,
+                        annualTrip: 0
+                    };
+                }
+                mgrMap[key].groups.add(item.group);
+                mgrMap[key].rotations.add(item.rotation);
+                mgrMap[key].regions.push(`${item.region}(${item.trip})`);
+                mgrMap[key].system += Number(item.system);
+                mgrMap[key].rawTrip += Number(item.trip);
+                mgrMap[key].annualTrip += Math.round(Number(item.trip) * c.annualFactor);
+            });
+
+            const managers = Object.values(mgrMap).map(m => ({
+                ...m,
+                groupLabel: [...m.groups].join(', '),
+                rotationLabel: [...m.rotations].join(', '),
+                count: m.regions.length,
+                regionsText: m.regions.join(', '),
+                annualDAvg: Number((m.annualTrip / 365).toFixed(2))
+            }));
+
+            return {
+                cfg: c,
+                regionCount: data.length,
+                sectorCount: sectors.length,
+                mgrCount,
+                totalSys,
+                rawTrip,
+                annualTrip,
+                dailyDAvg: (annualTrip / 365).toFixed(2),
+                sysPerMgr: Math.round(totalSys / mgrCount),
+                annualTripPerMgr: Math.round(annualTrip / mgrCount),
+                dailyDAvgPerMgr: (annualTrip / 365 / mgrCount).toFixed(2),
+                sectors,
+                managers
+            };
+        }
+
+        function setCs3Sort(key) {
+            cs3SortKey = key;
+            renderCs3SummaryView();
+        }
+
+        function exportCs3SummaryExcel() {
+            const gj = buildCenterStats('gwangju');
+            const dj = buildCenterStats('daejeon');
+
+            const summaryRows = [
+                {
+                    '구분': '광주센터 (호남권)',
+                    '운영 섹터 수': gj.sectorCount,
+                    '담당 인원(명)': gj.mgrCount,
+                    '관할 구역 수': gj.regionCount,
+                    'SYSTEM 합계': gj.totalSys,
+                    '인당 SYSTEM': gj.sysPerMgr,
+                    '기준 출장건수(원본)': `${gj.rawTrip} (${gj.cfg.shortTripLabel})`,
+                    '연간환산 출장건수': gj.annualTrip,
+                    '센터 일평균 D-Avg': Number(gj.dailyDAvg),
+                    '인당 일평균 D-Avg': Number(gj.dailyDAvgPerMgr)
+                },
+                {
+                    '구분': '대전센터 (충청권)',
+                    '운영 섹터 수': dj.sectorCount,
+                    '담당 인원(명)': dj.mgrCount,
+                    '관할 구역 수': dj.regionCount,
+                    'SYSTEM 합계': dj.totalSys,
+                    '인당 SYSTEM': dj.sysPerMgr,
+                    '기준 출장건수(원본)': `${dj.rawTrip} (${dj.cfg.shortTripLabel})`,
+                    '연간환산 출장건수': dj.annualTrip,
+                    '센터 일평균 D-Avg': Number(dj.dailyDAvg),
+                    '인당 일평균 D-Avg': Number(dj.dailyDAvgPerMgr)
+                },
+                {
+                    '구분': 'CS3팀 전체 합계 / 평균',
+                    '운영 섹터 수': gj.sectorCount + dj.sectorCount,
+                    '담당 인원(명)': gj.mgrCount + dj.mgrCount,
+                    '관할 구역 수': gj.regionCount + dj.regionCount,
+                    'SYSTEM 합계': gj.totalSys + dj.totalSys,
+                    '인당 SYSTEM': Math.round((gj.totalSys + dj.totalSys) / (gj.mgrCount + dj.mgrCount)),
+                    '기준 출장건수(원본)': '-',
+                    '연간환산 출장건수': gj.annualTrip + dj.annualTrip,
+                    '센터 일평균 D-Avg': Number(((gj.annualTrip + dj.annualTrip) / 365).toFixed(2)),
+                    '인당 일평균 D-Avg': Number(((gj.annualTrip + dj.annualTrip) / 365 / (gj.mgrCount + dj.mgrCount)).toFixed(2))
+                }
+            ];
+
+            const allMgrs = [...gj.managers, ...dj.managers].sort((a, b) => b.annualTrip - a.annualTrip).map((m, i) => ({
+                '통합 순위': i + 1,
+                '소속 센터': m.centerName,
+                '소속 섹터': m.groupLabel,
+                'Rotation': m.rotationLabel,
+                '담당자': m.manager,
+                '구역 수': m.count,
+                'SYSTEM': m.system,
+                '원본 출장건수': m.rawTrip,
+                '연간환산 출장': m.annualTrip,
+                '연간 일평균 D-Avg': m.annualDAvg,
+                '담당 구역': m.regionsText
+            }));
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'CS3팀_센터별_비교요약');
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(allMgrs), 'CS3팀_전담당자_통합순위');
+            XLSX.writeFile(wb, 'CS3팀_광주_대전센터_통합비교요약.xlsx');
+        }
+
+        function renderCs3SummaryView() {
+            const gj = buildCenterStats('gwangju');
+            const dj = buildCenterStats('daejeon');
+
+            const totalMgrs = gj.mgrCount + dj.mgrCount;
+            const totalRegions = gj.regionCount + dj.regionCount;
+            const totalSys = gj.totalSys + dj.totalSys;
+            const totalAnnualTrip = gj.annualTrip + dj.annualTrip;
+            const totalDailyDAvg = (totalAnnualTrip / 365).toFixed(2);
+            const avgSysPerMgr = Math.round(totalSys / totalMgrs);
+            const avgDailyPerMgr = (totalAnnualTrip / 365 / totalMgrs).toFixed(2);
+
+            const maxSectorAnnualTrip = Math.max(...gj.sectors.map(s => s.annualTrip), ...dj.sectors.map(s => s.annualTrip), 1);
+
+            const allManagers = [...gj.managers, ...dj.managers].sort((a, b) => {
+                if (cs3SortKey === 'system') return b.system - a.system;
+                if (cs3SortKey === 'davg') return b.annualDAvg - a.annualDAvg;
+                return b.annualTrip - a.annualTrip;
+            });
+            const maxMgrAnnualTrip = Math.max(...allManagers.map(m => m.annualTrip), 1);
+
+            const renderCenterCard = (st, themeColor) => `
+                <div class="cs3-center-card">
+                    <div class="cs3-card-head" style="background: ${themeColor};">
+                        <h3>🏢 ${st.cfg.name} (${st.sectorCount}개 섹터 · ${st.mgrCount}명 · ${st.regionCount}개 구역)</h3>
+                        <button type="button" onclick="switchCenter('${st.cfg.key}')">편집 화면 이동 →</button>
+                    </div>
+                    <div class="cs3-metric-boxes">
+                        <div class="cs3-m-box">
+                            <small>SYSTEM 총계 (인당)</small>
+                            <strong>${st.totalSys.toLocaleString()}대</strong>
+                            <div style="font-size:11px; color:#0f766e; font-weight:bold;">인당 ${st.sysPerMgr.toLocaleString()}대</div>
+                        </div>
+                        <div class="cs3-m-box">
+                            <small>${st.cfg.tripMetricLabel}</small>
+                            <strong>${st.rawTrip.toLocaleString()}건</strong>
+                            <div style="font-size:11px; color:#64748b;">${st.cfg.annualFactor !== 1 ? `연환산 ${st.annualTrip.toLocaleString()}건` : '연간 기준'}</div>
+                        </div>
+                        <div class="cs3-m-box">
+                            <small>센터 일평균 D-Avg</small>
+                            <strong style="color:#b91c1c;">${st.dailyDAvg}</strong>
+                            <div style="font-size:11px; color:#64748b;">연간 365일 기준</div>
+                        </div>
+                        <div class="cs3-m-box">
+                            <small>인당 일평균 D-Avg</small>
+                            <strong style="color:#1d4ed8;">${st.dailyDAvgPerMgr}</strong>
+                            <div style="font-size:11px; color:#64748b;">인당 연 ${st.annualTripPerMgr.toLocaleString()}건</div>
+                        </div>
+                    </div>
+                    <div class="cs3-sector-bars">
+                        <div style="font-size:12px; font-weight:800; color:#334155; margin-bottom:2px;">
+                            📊 섹터별 연간 환산 출장 부하 분포
+                        </div>
+                        ${st.sectors.map(sec => {
+                            const pct = Math.round((sec.annualTrip / maxSectorAnnualTrip) * 100);
+                            const secDaily = (sec.annualTrip / 365).toFixed(2);
+                            return `
+                                <div class="cs3-bar-row">
+                                    <div class="cs3-bar-label" title="${sec.group} (${[...sec.managers].join(',')})">
+                                        <span style="color:${sec.color};">■</span> ${sec.group}
+                                    </div>
+                                    <div class="cs3-bar-track">
+                                        <div class="cs3-bar-fill" style="width:${pct}%; background:${sec.color};"></div>
+                                    </div>
+                                    <div class="cs3-bar-val">
+                                        Sys ${sec.system} | 연 ${sec.annualTrip.toLocaleString()} (일 ${secDaily})
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('cs3SummaryView').innerHTML = `
+                <div class="cs3-top-banner">
+                    <div>
+                        <h2>📊 CS3팀 전체 센터(광주 · 대전) 인원 · SYSTEM · 출장 부하 통합 비교</h2>
+                        <p>광주센터와 대전센터의 현재 배정 상태를 실시간으로 합산·비교합니다.</p>
+                    </div>
+                    <div class="cs3-total-kpis">
+                        <div class="cs3-kpi-pill"><span>CS3팀 총 인원 / 구역</span><strong>${totalMgrs}명 / ${totalRegions}개</strong></div>
+                        <div class="cs3-kpi-pill"><span>CS3팀 총 SYSTEM</span><strong>${totalSys.toLocaleString()}대</strong></div>
+                        <div class="cs3-kpi-pill"><span>연간환산 출장 (일평균)</span><strong>${totalAnnualTrip.toLocaleString()}건 (${totalDailyDAvg})</strong></div>
+                        <div class="cs3-kpi-pill"><span>팀 인당 평균 (Sys / 일출장)</span><strong>${avgSysPerMgr.toLocaleString()}대 / ${avgDailyPerMgr}건</strong></div>
+                    </div>
+                </div>
+
+                <div class="cs3-compare-grid">
+                    ${renderCenterCard(gj, '#0d9488')}
+                    ${renderCenterCard(dj, '#2563eb')}
+                </div>
+
+                <div class="cs3-bottom-section">
+                    <div class="cs3-bottom-head">
+                        <h3>🏆 CS3팀 전체 담당자 통합 부하 순위 (총 ${allManagers.length}명 · 연간 환산 기준)</h3>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <button type="button" class="sort-btn ${cs3SortKey==='annualTrip'?'active':''}" onclick="setCs3Sort('annualTrip')">🔥 연간환산 출장 순</button>
+                            <button type="button" class="sort-btn ${cs3SortKey==='system'?'active':''}" onclick="setCs3Sort('system')">🖥️ SYSTEM 순</button>
+                            <button type="button" class="sort-btn ${cs3SortKey==='davg'?'active':''}" onclick="setCs3Sort('davg')">📈 인당 일평균 D-Avg 순</button>
+                            <button type="button" onclick="exportCs3SummaryExcel()" style="padding:5px 11px; background:#0d9488; color:white; border:none; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer;">📑 CS3팀 통합 비교표 엑셀 저장</button>
+                        </div>
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table class="cs3-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:50px;">순위</th>
+                                    <th style="width:85px;">소속 센터</th>
+                                    <th style="width:90px;">섹터</th>
+                                    <th style="width:95px;">담당자</th>
+                                    <th style="width:90px;">Rotation</th>
+                                    <th style="width:65px;">구역 수</th>
+                                    <th style="width:90px;">SYSTEM</th>
+                                    <th style="width:105px;">원본 출장</th>
+                                    <th style="width:135px;">연간환산 출장</th>
+                                    <th style="width:85px;">일평균 D-Avg</th>
+                                    <th>관할 구역 목록</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${allManagers.map((m, idx) => {
+                                    const rank = idx + 1;
+                                    const rankClass = rank <= 3 ? `rank-${rank}` : '';
+                                    const pillClass = m.centerKey === 'gwangju' ? 'gj' : 'dj';
+                                    const pct = Math.round((m.annualTrip / maxMgrAnnualTrip) * 100);
+                                    return `
+                                        <tr>
+                                            <td><span class="rank-badge ${rankClass}">${rank}</span></td>
+                                            <td><span class="center-pill ${pillClass}">${m.centerName}</span></td>
+                                            <td><b>${m.groupLabel}</b></td>
+                                            <td><b>${m.manager}</b></td>
+                                            <td style="color:#475569;">${m.rotationLabel}</td>
+                                            <td>${m.count}개</td>
+                                            <td><b>${m.system.toLocaleString()}</b></td>
+                                            <td>${m.rawTrip.toLocaleString()}</td>
+                                            <td>
+                                                <b style="color:#b91c1c;">${m.annualTrip.toLocaleString()}</b>
+                                                <div class="bar-bg"><div class="bar-fill" style="width:${pct}%; background:${m.centerKey==='gwangju'?'#0d9488':'#2563eb'};"></div></div>
+                                            </td>
+                                            <td><b style="color:#1d4ed8;">${m.annualDAvg.toFixed(2)}</b></td>
+                                            <td style="text-align:left; font-size:11px; color:#475569;">${m.regionsText}</td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        // =========================================================
+        // PPT형 최종 지역담당자 페이지 렌더링 로직
+        // =========================================================
+        function togglePptView() {
+            if (activeCenterKey === 'cs3') return;
+            isPptMode = !isPptMode;
+            const dashEl = document.getElementById('dashboardView');
+            const pptEl = document.getElementById('pptView');
+            const btn = document.getElementById('btnTogglePptView');
+
+            if (isPptMode) {
+                dashEl.style.display = 'none';
+                pptEl.style.display = 'flex';
+                btn.innerHTML = '🗺️ 대시보드 편집으로 복귀';
+                btn.style.background = '#0d9488';
+                currentPptSlideIndex = 0;
+                renderPptView();
+            } else {
+                pptEl.style.display = 'none';
+                dashEl.style.display = 'flex';
+                btn.innerHTML = '📽️ 최종 섹터 PPT 보기';
+                btn.style.background = '#d97706';
+                if (map) setTimeout(() => map.invalidateSize(), 100);
+            }
+        }
+
+        function getOrderedGroupsStructure() {
+            const groupMap = {};
+
+            tableData.forEach(item => {
+                if (!groupMap[item.group]) {
+                    groupMap[item.group] = {
+                        group: item.group,
+                        color: getGroupColor(item.group),
+                        totalSys: 0,
+                        totalTrip: 0,
+                        regionCount: 0,
+                        managersMap: {}
+                    };
+                }
+                const gObj = groupMap[item.group];
+                gObj.totalSys += Number(item.system);
+                gObj.totalTrip += Number(item.trip);
+                gObj.regionCount += 1;
+
+                const mKey = `${item.manager}__${item.rotation}`;
+                if (!gObj.managersMap[mKey]) {
+                    gObj.managersMap[mKey] = {
+                        manager: item.manager,
+                        rotation: item.rotation,
+                        totalSys: 0,
+                        totalTrip: 0,
+                        regions: []
+                    };
+                }
+                gObj.managersMap[mKey].totalSys += Number(item.system);
+                gObj.managersMap[mKey].totalTrip += Number(item.trip);
+                gObj.managersMap[mKey].regions.push(item);
+            });
+
+            return Object.values(groupMap).sort((a, b) => {
+                const idxA = cfg.groupOrder.indexOf(a.group);
+                const idxB = cfg.groupOrder.indexOf(b.group);
+                return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+            }).map(g => ({
+                ...g,
+                dailyDAvg: (g.totalTrip / 365).toFixed(2),
+                ratioDAvg: g.totalSys > 0 ? (g.totalTrip / g.totalSys).toFixed(2) : '0.00',
+                managers: Object.values(g.managersMap).map(m => ({
+                    ...m,
+                    dailyDAvg: (m.totalTrip / 365).toFixed(2),
+                    ratioDAvg: m.totalSys > 0 ? (m.totalTrip / m.totalSys).toFixed(2) : '0.00',
+                    regions: m.regions.sort((r1, r2) => Number(r2.trip) - Number(r1.trip))
+                }))
+            }));
+        }
+
+        function getPptSlideDefs() {
+            const groups = getOrderedGroupsStructure();
+            const slides = [
+                { id: 'overview', title: '1. 전체 섹터 한눈에 보기' },
+                { id: 'summary_table', title: '2. 담당자·로테이션 총괄표' }
+            ];
+            groups.forEach((g, idx) => {
+                slides.push({
+                    id: `group_${g.group}`,
+                    title: `${idx + 3}. [${g.group}] 상세`,
+                    groupData: g
+                });
+            });
+            return slides;
+        }
+
+        function selectPptSlide(idx) {
+            const slides = getPptSlideDefs();
+            currentPptSlideIndex = Math.max(0, Math.min(idx, slides.length - 1));
+            renderPptView();
+        }
+
+        function prevPptSlide() { selectPptSlide(currentPptSlideIndex - 1); }
+        function nextPptSlide() { selectPptSlide(currentPptSlideIndex + 1); }
+
+        function toggleFullscreenPpt() {
+            const stage = document.getElementById('pptView');
+            if (!document.fullscreenElement) {
+                stage.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        function renderPptView() {
+            const groups = getOrderedGroupsStructure();
+            const slides = getPptSlideDefs();
+            if (currentPptSlideIndex >= slides.length) currentPptSlideIndex = 0;
+
+            const tabsContainer = document.getElementById('pptSlideTabs');
+            tabsContainer.innerHTML = slides.map((s, idx) => `
+                <button type="button" class="ppt-tab-btn ${idx === currentPptSlideIndex ? 'active' : ''}" onclick="selectPptSlide(${idx})">
+                    ${s.title}
+                </button>
+            `).join('');
+
+            const totalSys = tableData.reduce((s, d) => s + Number(d.system), 0);
+            const totalTrip = tableData.reduce((s, d) => s + Number(d.trip), 0);
+            const dailyTotalDAvg = (totalTrip / 365).toFixed(2);
+            const totalMgrs = new Set(tableData.map(d => d.manager)).size;
+            const todayStr = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' });
+
+            const currentSlide = slides[currentPptSlideIndex];
+            const canvas = document.getElementById('pptSlideCanvas');
+
+            if (currentSlide.id === 'overview') {
+                canvas.innerHTML = `
+                    <div class="slide-header">
+                        <div class="slide-header-left">
+                            <h2>${cfg.name} 섹터별 최종 담당인원 및 로테이션 현황</h2>
+                            <p>${cfg.pptSubTitle}</p>
+                        </div>
+                        <div class="slide-kpi-strip">
+                            <div class="slide-kpi-box"><span>운영 섹터 / 담당자</span><strong>${groups.length}개 / ${totalMgrs}명</strong></div>
+                            <div class="slide-kpi-box"><span>관할 구역</span><strong>${tableData.length}개 구역</strong></div>
+                            <div class="slide-kpi-box"><span>총 SYSTEM</span><strong>${totalSys.toLocaleString()}대</strong></div>
+                            <div class="slide-kpi-box"><span>${cfg.shortTripLabel} / 일평균</span><strong>${totalTrip.toLocaleString()}건 (${dailyTotalDAvg})</strong></div>
+                        </div>
+                    </div>
+                    <div class="slide-body">
+                        <div class="ppt-overview-grid">
+                            ${groups.map(g => `
+                                <div class="ppt-group-col">
+                                    <div class="ppt-group-banner" style="background: ${g.color};">
+                                        <h3>${g.group} 섹터</h3>
+                                        <span>${g.managers.length}명 · ${g.regionCount}개 구역</span>
+                                    </div>
+                                    <div class="ppt-group-metrics">
+                                        <div>SYSTEM<b>${g.totalSys.toLocaleString()}대</b></div>
+                                        <div>${cfg.shortTripLabel}<b>${g.totalTrip.toLocaleString()}건</b></div>
+                                        <div>일평균 D-Avg<b>${g.dailyDAvg}</b></div>
+                                    </div>
+                                    <div class="ppt-mgr-list">
+                                        ${g.managers.map(m => `
+                                            <div class="ppt-mgr-card" style="border-left-color: ${g.color};">
+                                                <div class="ppt-mgr-top">
+                                                    <div class="ppt-mgr-name">👤 ${m.manager}</div>
+                                                    <span class="ppt-rot-pill">🔄 로테이션: ${m.rotation}</span>
+                                                </div>
+                                                <div class="ppt-mgr-nums">
+                                                    <span>구역 ${m.regions.length}개</span>
+                                                    <span>Sys ${m.totalSys.toLocaleString()}</span>
+                                                    <span>출장 ${m.totalTrip.toLocaleString()}</span>
+                                                    <span>일평균 <b>${m.dailyDAvg}</b></span>
+                                                </div>
+                                                <div class="ppt-region-chips">
+                                                    ${m.regions.map(r => `
+                                                        <span class="ppt-chip ${Number(r.trip) >= cfg.majorThreshold ? 'major' : ''}" title="SYSTEM ${r.system} / 출장 ${r.trip}">
+                                                            ${r.region}(${r.trip})
+                                                        </span>
+                                                    `).join('')}
+                                                </div>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div style="font-size:11px; color:#64748b; display:flex; justify-content:space-between;">
+                            <span>※ 붉은색 강조 태그: ${cfg.shortTripLabel} ${cfg.majorThreshold}건 이상 핵심 거점 구역 (괄호 안 수치는 출장 건수)</span>
+                            <span>※ 키보드 좌우 방향키(← / →)로 슬라이드 전환 가능</span>
+                        </div>
+                    </div>
+                    <div class="slide-footer">
+                        <span>${cfg.pptFooterNote}</span>
+                        <span>기준일: ${todayStr}  |  Slide ${currentPptSlideIndex + 1} / ${slides.length}</span>
+                    </div>
+                `;
+            } else if (currentSlide.id === 'summary_table') {
+                let rowHtml = '';
+                groups.forEach(g => {
+                    g.managers.forEach((m, mIdx) => {
+                        rowHtml += `
+                            <tr>
+                                ${mIdx === 0 ? `<td rowspan="${g.managers.length}" style="background:${g.color}18; font-weight:800; font-size:15px; color:#0f172a; border-left:5px solid ${g.color};">
+                                    ${g.group}<br>
+                                    <span style="font-size:11px; font-weight:normal; color:#475569;">(Sys ${g.totalSys} / 출장 ${g.totalTrip})</span>
+                                </td>` : ''}
+                                <td style="font-weight:800; font-size:15px; color:#1e293b;">${m.manager}</td>
+                                <td><span class="ppt-rot-pill" style="font-size:12px;">🔄 ${m.rotation}</span></td>
+                                <td style="font-weight:bold;">${m.regions.length}개</td>
+                                <td style="font-weight:bold;">${m.totalSys.toLocaleString()}대</td>
+                                <td style="font-weight:800; color:#b91c1c;">${m.totalTrip.toLocaleString()}건</td>
+                                <td style="font-weight:800; color:#1d4ed8;">${m.dailyDAvg}</td>
+                                <td style="text-align:left; line-height:1.6;">
+                                    ${m.regions.map(r => `<span class="ppt-chip ${Number(r.trip) >= cfg.majorThreshold ? 'major' : ''}" style="margin:2px;">${r.region} (${r.trip})</span>`).join(' ')}
+                                </td>
+                            </tr>
+                        `;
+                    });
+                });
+
+                canvas.innerHTML = `
+                    <div class="slide-header">
+                        <div class="slide-header-left">
+                            <h2>${cfg.name} 섹터별 담당인원 · 로테이션 · 관할구역 총괄표</h2>
+                            <p>인원별 SYSTEM 보유 규모, 출장 부하(일평균 D-Avg) 및 로테이션 매칭 일람</p>
+                        </div>
+                        <div class="slide-kpi-strip">
+                            <div class="slide-kpi-box"><span>담당 인원</span><strong>${totalMgrs}명</strong></div>
+                            <div class="slide-kpi-box"><span>인당 평균 SYSTEM</span><strong>${Math.round(totalSys / (totalMgrs || 1)).toLocaleString()}대</strong></div>
+                            <div class="slide-kpi-box"><span>인당 평균 출장</span><strong>${Math.round(totalTrip / (totalMgrs || 1)).toLocaleString()}건</strong></div>
+                        </div>
+                    </div>
+                    <div class="slide-body">
+                        <table class="ppt-detail-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:110px;">소속 섹터</th>
+                                    <th style="width:95px;">담당 매니저</th>
+                                    <th style="width:115px;">로테이션 담당</th>
+                                    <th style="width:75px;">구역 수</th>
+                                    <th style="width:100px;">SYSTEM</th>
+                                    <th style="width:105px;">${cfg.shortTripLabel}</th>
+                                    <th style="width:85px;">일평균 D-Avg</th>
+                                    <th>최종 담당 시·군·구 목록 (출장 건수)</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rowHtml}</tbody>
+                        </table>
+                    </div>
+                    <div class="slide-footer">
+                        <span>${cfg.pptFooterNote}</span>
+                        <span>기준일: ${todayStr}  |  Slide ${currentPptSlideIndex + 1} / ${slides.length}</span>
+                    </div>
+                `;
+            } else if (currentSlide.groupData) {
+                const g = currentSlide.groupData;
+                canvas.innerHTML = `
+                    <div class="slide-header" style="border-bottom-color: ${g.color};">
+                        <div class="slide-header-left">
+                            <h2>${cfg.name} [${g.group} 섹터] 최종 담당인원 및 로테이션 세부 현황</h2>
+                            <p>소속 매니저 ${g.managers.length}명 · 관할 구역 ${g.regionCount}개 세부 배정 내역</p>
+                        </div>
+                        <div class="slide-kpi-strip">
+                            <div class="slide-kpi-box"><span>섹터 SYSTEM 합계</span><strong>${g.totalSys.toLocaleString()}대</strong></div>
+                            <div class="slide-kpi-box"><span>${cfg.shortTripLabel} 합계</span><strong>${g.totalTrip.toLocaleString()}건</strong></div>
+                            <div class="slide-kpi-box"><span>일평균 D-Avg</span><strong>${g.dailyDAvg}</strong></div>
+                        </div>
+                    </div>
+                    <div class="slide-body">
+                        <div class="ppt-focus-grid">
+                            ${g.managers.map(m => `
+                                <div class="ppt-focus-card" style="border-top-color: ${g.color};">
+                                    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #f1f5f9; padding-bottom:10px;">
+                                        <div>
+                                            <span style="font-size:12px; color:#64748b; font-weight:bold;">최종 지역 담당자</span>
+                                            <h3 style="font-size:22px; color:#0f172a; margin-top:2px;">👤 ${m.manager} 매니저</h3>
+                                        </div>
+                                        <div style="text-align:right;">
+                                            <span style="display:inline-block; background:#e0f2fe; color:#0369a1; padding:5px 12px; border-radius:20px; font-size:13px; font-weight:800;">
+                                                🔄 로테이션: ${m.rotation}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; background:#f8fafc; padding:10px; border-radius:8px; text-align:center;">
+                                        <div><small style="color:#64748b; display:block; font-size:11px;">담당 SYSTEM</small><strong style="font-size:16px; color:#0f172a;">${m.totalSys.toLocaleString()}대</strong></div>
+                                        <div><small style="color:#64748b; display:block; font-size:11px;">${cfg.shortTripLabel} 합계</small><strong style="font-size:16px; color:#b91c1c;">${m.totalTrip.toLocaleString()}건</strong></div>
+                                        <div><small style="color:#64748b; display:block; font-size:11px;">일평균 D-Avg</small><strong style="font-size:16px; color:#1d4ed8;">${m.dailyDAvg}</strong></div>
+                                    </div>
+                                    <div style="flex:1;">
+                                        <div style="font-size:12px; font-weight:bold; color:#334155; margin-bottom:8px;">📍 관할 구역별 세부 현황 (${m.regions.length}개 구역)</div>
+                                        <table class="ppt-detail-table" style="font-size:12px;">
+                                            <thead>
+                                                <tr>
+                                                    <th style="padding:6px;">시도</th>
+                                                    <th style="padding:6px;">지역구분</th>
+                                                    <th style="padding:6px;">SYSTEM</th>
+                                                    <th style="padding:6px;">${cfg.shortTripLabel}</th>
+                                                    <th style="padding:6px;">일평균 D-Avg</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                ${m.regions.map(r => {
+                                                    const rDavg = (Number(r.trip) / 365).toFixed(2);
+                                                    return `
+                                                        <tr>
+                                                            <td style="padding:6px;">${r.sido}</td>
+                                                            <td style="padding:6px; font-weight:bold;">${r.region}</td>
+                                                            <td style="padding:6px;">${r.system}</td>
+                                                            <td style="padding:6px; font-weight:bold; color:${Number(r.trip)>=cfg.majorThreshold?'#b91c1c':'#0f172a'};">${r.trip}</td>
+                                                            <td style="padding:6px;">${rDavg}</td>
+                                                        </tr>
+                                                    `;
+                                                }).join('')}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <div class="slide-footer">
+                        <span>${cfg.pptFooterNote}</span>
+                        <span>기준일: ${todayStr}  |  Slide ${currentPptSlideIndex + 1} / ${slides.length}</span>
+                    </div>
+                `;
+            }
+        }
+
+        document.addEventListener('keydown', function(e) {
+            if (!isPptMode) return;
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+            if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+                nextPptSlide();
+            } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+                prevPptSlide();
+            } else if (e.key === 'Escape' && !document.fullscreenElement) {
+                togglePptView();
+            }
+        });
+
+        // =========================================================
+        // 저장 / 불러오기 모달 관련 함수
+        // =========================================================
+        function openSaveModal() {
+            const now = new Date();
+            const defaultName = `${cfg.name}안_${now.getMonth()+1}${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
+            document.getElementById('saveSlotName').value = defaultName;
+            renderSavedSlots();
+            document.getElementById('saveModal').style.display = 'flex';
+        }
+
+        function closeSaveModal() { document.getElementById('saveModal').style.display = 'none'; }
+
+        function renderSavedSlots() {
+            const container = document.getElementById('savedSlotList');
+            if (savedSlots.length === 0) {
+                container.innerHTML = `<div style="text-align:center; color:#94a3b8; font-size:12px; padding:45px 10px;">아직 저장된 ${cfg.name} 안이 없습니다.<br>위 입력칸에 이름을 적고 <b>[현재 상태 저장]</b>을 눌러 보관하세요.</div>`;
+                return;
+            }
+
+            container.innerHTML = savedSlots.map((slot, idx) => {
+                const totalSys = slot.data.reduce((s, d) => s + Number(d.system), 0);
+                const totalTrip = slot.data.reduce((s, d) => s + Number(d.trip), 0);
+                const mgrCount = new Set(slot.data.map(d => d.manager)).size;
+                return `
+                    <div class="slot-item">
+                        <div class="slot-info">
+                            <strong>📌 ${slot.name}</strong>
+                            <small>${slot.savedAt} | 담당자 ${mgrCount}명 · 구역 ${slot.data.length}개 (Sys ${totalSys.toLocaleString()} / 출장 ${totalTrip.toLocaleString()})</small>
+                        </div>
+                        <div class="slot-actions">
+                            <button type="button" class="btn-slot-load" onclick="loadSavedSlot(${idx})">불러오기</button>
+                            <button type="button" class="btn-slot-overwrite" onclick="overwriteSavedSlot(${idx})">덮어쓰기</button>
+                            <button type="button" class="btn-slot-del" onclick="deleteSavedSlot(${idx})">삭제</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function saveCurrentSlot() {
+            const nameInput = document.getElementById('saveSlotName');
+            const name = nameInput.value.trim();
+            if (!name) { alert('저장할 안의 이름을 입력해 주세요.'); return; }
+            const now = new Date();
+            const savedAt = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
+            savedSlots.unshift({
+                name,
+                savedAt,
+                data: JSON.parse(JSON.stringify(tableData)),
+                colors: JSON.parse(JSON.stringify(groupColors))
+            });
+            persistState(`'${name}' 저장됨`);
+            renderSavedSlots();
+            alert(`✅ [${name}] 상태로 저장되었습니다.`);
+        }
+
+        function loadSavedSlot(idx) {
+            const slot = savedSlots[idx];
+            if (!slot) return;
+            if (!confirm(`[${slot.name}] (${slot.savedAt}) 상태로 불러오시겠습니까?\n현재 화면의 미저장 변경사항은 대체됩니다.`)) return;
+
+            tableData = JSON.parse(JSON.stringify(slot.data));
+            groupColors = JSON.parse(JSON.stringify(slot.colors || cfg.defaultGroupColors));
+            document.getElementById('groupFilter').value = '';
+            document.getElementById('managerFilter').value = '';
+            document.getElementById('searchInput').value = '';
+            persistState(`'${slot.name}' 불러옴`);
+            filterData();
+            closeSaveModal();
+        }
+
+        function overwriteSavedSlot(idx) {
+            const slot = savedSlots[idx];
+            if (!slot) return;
+            if (!confirm(`현재 작업 상태로 [${slot.name}] 슬롯을 덮어쓰시겠습니까?`)) return;
+
+            const now = new Date();
+            slot.savedAt = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+            slot.data = JSON.parse(JSON.stringify(tableData));
+            slot.colors = JSON.parse(JSON.stringify(groupColors));
+            persistState(`'${slot.name}' 덮어씀`);
+            renderSavedSlots();
+            alert(`✅ [${slot.name}]에 현재 상태가 덮어쓰기 저장되었습니다.`);
+        }
+
+        function deleteSavedSlot(idx) {
+            const slot = savedSlots[idx];
+            if (!slot) return;
+            if (!confirm(`[${slot.name}] 저장 내역을 삭제하시겠습니까?`)) return;
+            savedSlots.splice(idx, 1);
+            persistState('슬롯 삭제됨');
+            renderSavedSlots();
+        }
+
+        function exportBackupJson() {
+            const payload = {
+                centerKey: activeCenterKey,
+                centerName: cfg.name,
+                exportedAt: new Date().toISOString(),
+                tableData,
+                groupColors,
+                savedSlots
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const now = new Date();
+            const dateTag = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}`;
+            a.href = url;
+            a.download = `${cfg.name}_섹터재편성_백업_${dateTag}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function importBackupJson(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!Array.isArray(parsed.tableData)) { alert('유효한 대시보드 백업(.json) 파일이 아닙니다.'); return; }
+                    tableData = parsed.tableData;
+                    if (parsed.groupColors) groupColors = parsed.groupColors;
+                    if (Array.isArray(parsed.savedSlots)) {
+                        savedSlots = parsed.savedSlots;
+                    }
+                    persistState('백업파일 복원됨');
+                    filterData();
+                    renderSavedSlots();
+                    alert(`✅ 백업 파일에서 ${cfg.name} 섹터 배정과 조별 색상을 성공적으로 복원했습니다!`);
+                } catch (err) {
+                    console.error(err);
+                    alert('백업 파일을 읽는 중 오류가 발생했습니다.');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function getGroupColor(groupName) {
+            if (!groupColors[groupName]) { groupColors[groupName] = '#415a77'; }
+            return groupColors[groupName];
+        }
+
+        function updateGroupColor(groupName, newColor) {
+            groupColors[groupName] = newColor;
+            persistState('색상 저장됨');
+            filterData();
+        }
+
+        function updateFilterOptions() {
+            const groupSelect = document.getElementById('groupFilter');
+            const managerSelect = document.getElementById('managerFilter');
+            const currentGroup = groupSelect.value;
+            const currentManager = managerSelect.value;
+
+            const uniqueGroups = [...new Set(tableData.map(d => d.group))].sort((a, b) => {
+                const idxA = cfg.groupOrder.indexOf(a);
+                const idxB = cfg.groupOrder.indexOf(b);
+                return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+            });
+            const uniqueManagers = [...new Set(tableData.map(d => d.manager))];
+
+            groupSelect.innerHTML = '<option value="">전체 그룹</option>' + 
+                uniqueGroups.map(g => `<option value="${g}" ${g === currentGroup ? 'selected' : ''}>${g}</option>`).join('');
+            
+            managerSelect.innerHTML = '<option value="">전체 담당자</option>' + 
+                uniqueManagers.map(m => `<option value="${m}" ${m === currentManager ? 'selected' : ''}>${m}</option>`).join('');
+
+            document.getElementById('existingManagersList').innerHTML = uniqueManagers.map(m => `<option value="${m}">`).join('');
+            document.getElementById('existingGroupsList').innerHTML = uniqueGroups.map(g => `<option value="${g}">`).join('');
+        }
+
+        function getManagerSummaryList() {
+            const mapByMgr = {};
+            tableData.forEach(item => {
+                if (!mapByMgr[item.manager]) {
+                    mapByMgr[item.manager] = {
+                        manager: item.manager,
+                        groups: new Set(),
+                        rotations: new Set(),
+                        regions: [],
+                        system: 0,
+                        trip: 0
+                    };
+                }
+                mapByMgr[item.manager].groups.add(item.group);
+                mapByMgr[item.manager].rotations.add(item.rotation);
+                mapByMgr[item.manager].regions.push(`${item.region}(${item.trip})`);
+                mapByMgr[item.manager].system += Number(item.system);
+                mapByMgr[item.manager].trip += Number(item.trip);
+            });
+
+            return Object.values(mapByMgr).map(m => ({
+                manager: m.manager,
+                groupLabel: [...m.groups].join(', '),
+                primaryGroup: [...m.groups][0] || '',
+                rotationLabel: [...m.rotations].join(', '),
+                count: m.regions.length,
+                regionsText: m.regions.join(', '),
+                system: m.system,
+                trip: m.trip,
+                dAvg: Number((m.trip / 365).toFixed(2))
+            }));
+        }
+
+        function openRankingModal() {
+            renderRankingTable(currentRankSort);
+            document.getElementById('rankingModal').style.display = 'flex';
+        }
+
+        function closeRankingModal() { document.getElementById('rankingModal').style.display = 'none'; }
+
+        function renderRankingTable(sortBy) {
+            currentRankSort = sortBy;
+            document.querySelectorAll('.sort-btn').forEach(btn => btn.classList.remove('active'));
+            const activeBtn = document.getElementById(`sort-${sortBy}`);
+            if (activeBtn) activeBtn.classList.add('active');
+
+            const list = getManagerSummaryList();
+            list.sort((a, b) => {
+                if (sortBy === 'system') return b.system - a.system;
+                if (sortBy === 'davg') return b.dAvg - a.dAvg;
+                if (sortBy === 'count') return b.count - a.count;
+                return b.trip - a.trip;
+            });
+
+            const maxSys = Math.max(...list.map(d => d.system), 1);
+            const maxTrip = Math.max(...list.map(d => d.trip), 1);
+            const totalSys = list.reduce((s, d) => s + d.system, 0);
+            const totalTrip = list.reduce((s, d) => s + d.trip, 0);
+            const mgrCount = list.length || 1;
+
+            document.getElementById('rankSummaryBar').innerHTML = `
+                <div class="rank-stat-box">
+                    <small>인당 평균 SYSTEM</small>
+                    <strong>${Math.round(totalSys / mgrCount).toLocaleString()}대</strong>
+                </div>
+                <div class="rank-stat-box">
+                    <small>인당 평균 ${cfg.shortTripLabel}</small>
+                    <strong>${Math.round(totalTrip / mgrCount).toLocaleString()}건</strong>
+                </div>
+                <div class="rank-stat-box">
+                    <small>${cfg.name} 전체 일평균 D-Avg</small>
+                    <strong>${(totalTrip / 365).toFixed(2)}</strong>
+                </div>
+                <div class="rank-stat-box">
+                    <small>최다 출장 / 최다 SYSTEM</small>
+                    <strong>${[...list].sort((a,b)=>b.trip-a.trip)[0]?.manager || '-'} / ${[...list].sort((a,b)=>b.system-a.system)[0]?.manager || '-'}</strong>
+                </div>
+            `;
+
+            const tbody = document.getElementById('rankingTableBody');
+            tbody.innerHTML = list.map((item, idx) => {
+                const rank = idx + 1;
+                const rankClass = rank <= 3 ? `rank-${rank}` : '';
+                const grpColor = getGroupColor(item.primaryGroup);
+                const sysPct = Math.round((item.system / maxSys) * 100);
+                const tripPct = Math.round((item.trip / maxTrip) * 100);
+
+                return `
+                    <tr>
+                        <td><span class="rank-badge ${rankClass}">${rank}</span></td>
+                        <td><span style="color:${grpColor}; font-weight:bold;">■</span> ${item.groupLabel}</td>
+                        <td><b>${item.manager}</b><br><small style="color:#64748b; font-size:10px;">(${item.rotationLabel})</small></td>
+                        <td>${item.count}개</td>
+                        <td>
+                            <b>${item.system.toLocaleString()}</b>
+                            <div class="bar-bg"><div class="bar-fill" style="width:${sysPct}%; background:#457b9d;"></div></div>
+                        </td>
+                        <td>
+                            <b style="color:#b91c1c;">${item.trip.toLocaleString()}</b>
+                            <div class="bar-bg"><div class="bar-fill" style="width:${tripPct}%; background:#e63946;"></div></div>
+                        </td>
+                        <td><b style="font-size:13px; color:#1e3a8a;">${item.dAvg.toFixed(2)}</b></td>
+                        <td style="text-align:left; font-size:11px; color:#475569; line-height:1.4;">${item.regionsText}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function exportRankingExcel() {
+            const list = getManagerSummaryList().sort((a, b) => {
+                if (currentRankSort === 'system') return b.system - a.system;
+                if (currentRankSort === 'davg') return b.dAvg - a.dAvg;
+                if (currentRankSort === 'count') return b.count - a.count;
+                return b.trip - a.trip;
+            });
+
+            const rows = list.map((item, idx) => ({
+                '순위': idx + 1,
+                '소속 그룹': item.groupLabel,
+                'Rotation': item.rotationLabel,
+                '담당자': item.manager,
+                '담당 구역 수': item.count,
+                'SYSTEM 합계': item.system,
+                [`${cfg.tripMetricLabel} 합계`]: item.trip,
+                '일평균 D-Avg': item.dAvg,
+                '담당 지역 목록': item.regionsText
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, `${cfg.name}_담당자별_순위비교`);
+            XLSX.writeFile(wb, `${cfg.name}_담당자별_순위비교.xlsx`);
+        }
+
+        function openBulkModal(targetManager = '') {
+            const uniqueManagers = [...new Set(tableData.map(d => d.manager))];
+            const oldMgrSelect = document.getElementById('bulkOldManager');
+            oldMgrSelect.innerHTML = uniqueManagers.map(m => 
+                `<option value="${m}" ${m === targetManager ? 'selected' : ''}>${m}</option>`
+            ).join('');
+
+            document.getElementById('bulkNewManager').value = '';
+            document.getElementById('bulkNewGroup').value = '';
+            document.getElementById('bulkNewRotation').value = '';
+
+            updateBulkPreview();
+            document.getElementById('bulkModal').style.display = 'flex';
+        }
+
+        function closeBulkModal() { document.getElementById('bulkModal').style.display = 'none'; }
+
+        function updateBulkPreview() {
+            const oldMgr = document.getElementById('bulkOldManager').value;
+            const targets = tableData.filter(d => d.manager === oldMgr);
+            const totalSys = targets.reduce((acc, cur) => acc + Number(cur.system), 0);
+            const totalTrip = targets.reduce((acc, cur) => acc + Number(cur.trip), 0);
+            const regionNames = targets.map(t => `${t.region}`).join(', ');
+
+            document.getElementById('bulkTargetPreview').innerHTML = `
+                <b>대상 구역 (${targets.length}개):</b> ${regionNames || '없음'}<br>
+                <b>합계 규모:</b> SYSTEM ${totalSys}대 / ${cfg.shortTripLabel} ${totalTrip}건
+            `;
+        }
+
+        function applyBulkManagerChange() {
+            const oldMgr = document.getElementById('bulkOldManager').value;
+            const newMgr = document.getElementById('bulkNewManager').value.trim();
+            const newGrp = document.getElementById('bulkNewGroup').value.trim();
+            const newRot = document.getElementById('bulkNewRotation').value.trim();
+
+            if (!newMgr) { alert('새 담당자 이름을 입력해 주세요.'); return; }
+
+            let count = 0;
+            tableData.forEach(item => {
+                if (item.manager === oldMgr) {
+                    item.manager = newMgr;
+                    if (newGrp) item.group = newGrp;
+                    if (newRot) item.rotation = newRot;
+                    count++;
+                }
+            });
+
+            persistState('일괄변경 저장됨');
+
+            if (document.getElementById('managerFilter').value === oldMgr) {
+                document.getElementById('managerFilter').value = newMgr;
+            }
+            if (newGrp && document.getElementById('groupFilter').value !== '' && document.getElementById('groupFilter').value !== newGrp) {
+                document.getElementById('groupFilter').value = '';
+            }
+
+            closeBulkModal();
+            filterData();
+            alert(`✅ [${oldMgr}] 담당자의 ${count}개 지역이 [${newMgr}] 담당자로 일괄 변경되었습니다.`);
+        }
+
+        // =========================================================
+        // 광주·대전 행정구역 매핑 및 엑셀 업로드 파서
+        // =========================================================
+        function resolveGwangjuRegion(r1, r2, r3, r4) {
+            if (!r2) return '';
+            if (r2 === '보성군' && (r3.includes('벌교') || r4.includes('벌교'))) return '벌교';
+            return r2;
+        }
+
+        function resolveDaejeonRegion(r1, r2, r3, r4) {
+            const full = `${r1} ${r2} ${r3} ${r4}`;
+            let mapped = r2;
+
+            if (r1 === '전북' && r2 === '무주군') {
+                mapped = '전북 무주군';
+            } else if (full.includes('장호원')) {
+                mapped = '장호원읍';
+            } else if (r2 === '당진군') {
+                mapped = '당진시';
+            } else if (r2 === '청주시') {
+                if (r3.includes('상당구')) mapped = '상당구';
+                else if (r3.includes('서원구')) mapped = '서원구';
+                else if (r3.includes('흥덕구')) mapped = '흥덕구';
+                else if (r3.includes('청원구')) {
+                    mapped = (r4.includes('오창') || r4.includes('북이'))
+                        ? '청원구 오창, 북이'
+                        : '청원구 오창, 북이 제외';
+                }
+            } else if (r1 === '세종') {
+                mapped = full.includes('조치원') ? '세종 조치원' : '세종 조치원 제외';
+            } else if (r2 === '천안시') {
+                mapped = ['성환', '성거', '직산', '입장', '불당', '백석', '두정'].some(k => full.includes(k))
+                    ? '천안 일부'
+                    : '천안시';
+            } else if (r1 === '대전') {
+                if (full.includes('관평')) mapped = '대전 관평동';
+                else if (full.includes('신탄진')) mapped = '대전 신탄진';
+                else if (full.includes('상서')) mapped = '대전 상서동';
+                else if (full.includes('둔곡') || full.includes('구즉')) mapped = '대전 둔곡동';
+                else if (full.includes('신성')) mapped = '대전 신성동';
+                else if (full.includes('관저')) mapped = '관저동 외20';
+                else mapped = '대전';
+            }
+
+            return mapped;
+        }
+
+        function detectPeriodMetadata(fileName, rows) {
+            const headerSample = (rows || [])
+                .slice(0, 3)
+                .map(r => (Array.isArray(r) ? r.join(' ') : ''))
+                .join(' ');
+            const searchTarget = `${fileName || ''} ${headerSample}`;
+
+            const yearMatch = searchTarget.match(/20(\d{2})/);
+            const shortYear = yearMatch ? yearMatch[1] : '26';
+            const fullYear = yearMatch ? `20${yearMatch[1]}` : '2026';
+
+            const dateRangeMatch = searchTarget.match(/20\d{2}\.\s*0?1\.\s*0?1\s*[~\-]\s*20\d{2}\.\s*(1[0-2]|0?[1-9])\./);
+            const monthRangeMatch = searchTarget.match(/0?1\s*[~\-]\s*(1[0-2]|[1-9])\s*월/);
+            const endMonth = dateRangeMatch
+                ? parseInt(dateRangeMatch[1], 10)
+                : (monthRangeMatch ? parseInt(monthRangeMatch[1], 10) : 10);
+
+            return {
+                tripMetricLabel: `${shortYear}Y(1~${endMonth}월) 출장`,
+                shortTripLabel: `${shortYear}Y 출장`,
+                annualFactor: Number((12 / endMonth).toFixed(4)),
+                periodText: `${fullYear}.1~${endMonth}월`
+            };
+        }
+
+        function handleExcelUpload(event) {
+            const inputEl = event.target;
+            const file = inputEl.files && inputEl.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+
+            reader.onerror = function () {
+                alert('엑셀 파일을 읽는 중 오류가 발생했습니다.');
+                inputEl.value = '';
+            };
+
+            reader.onload = function (e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+
+                    // 1. 'TABLE' 시트 (읍면동 로우 집계형)
+                    if (workbook.SheetNames.includes('TABLE')) {
+                        const sheet = workbook.Sheets['TABLE'];
+                        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+                        const agg = { gwangju: {}, daejeon: {} };
+                        const addSum = (cKey, regionKey, sys, trip) => {
+                            if (!regionKey) return;
+                            if (!agg[cKey][regionKey]) agg[cKey][regionKey] = { system: 0, trip: 0 };
+                            agg[cKey][regionKey].system += sys;
+                            agg[cKey][regionKey].trip += trip;
+                        };
+
+                        for (let r = 3; r < rows.length; r++) {
+                            const row = rows[r];
+                            if (!row || !row[1]) continue;
+
+                            const centerName = String(row[1] || '').trim();
+                            const r1 = String(row[2] || '').trim();
+                            const r2 = String(row[3] || '').trim();
+                            const r3 = String(row[4] || '').trim();
+                            const r4 = String(row[5] || '').trim();
+                            const sysVal = parseInt(String(row[8] || '0').replace(/,/g, ''), 10) || 0;
+                            const tripVal = parseInt(String(row[16] || '0').replace(/,/g, ''), 10) || 0;
+
+                            if (centerName === '광주센터') {
+                                const mapped = resolveGwangjuRegion(r1, r2, r3, r4);
+                                addSum('gwangju', mapped, sysVal, tripVal);
+                            } else if (centerName === '대전센터') {
+                                const mapped = resolveDaejeonRegion(r1, r2, r3, r4);
+                                addSum('daejeon', mapped, sysVal, tripVal);
+                            }
+                        }
+
+                        const periodMeta = detectPeriodMetadata(file.name, rows);
+                        const stats = {
+                            gwangju: { updated: 0, sysTotal: 0, tripTotal: 0 },
+                            daejeon: { updated: 0, sysTotal: 0, tripTotal: 0 }
+                        };
+                        const unmappedLogs = [];
+
+                        ['gwangju', 'daejeon'].forEach(cKey => {
+                            const cCfg = CENTER_CONFIGS[cKey];
+                            if (!cCfg) return;
+
+                            const targetList = (activeCenterKey === cKey)
+                                ? tableData
+                                : (JSON.parse(localStorage.getItem(cCfg.storageDataKey)) || JSON.parse(JSON.stringify(cCfg.defaultData)));
+
+                            const matchedRegions = new Set();
+
+                            targetList.forEach(item => {
+                                const found = agg[cKey][item.region];
+                                if (found) {
+                                    item.system = found.system;
+                                    item.trip = found.trip;
+                                    matchedRegions.add(item.region);
+                                    stats[cKey].updated++;
+                                    stats[cKey].sysTotal += found.system;
+                                    stats[cKey].tripTotal += found.trip;
+                                } else {
+                                    item.system = 0;
+                                    item.trip = 0;
+                                }
+                            });
+
+                            const unmapped = Object.keys(agg[cKey]).filter(k => !matchedRegions.has(k));
+                            if (unmapped.length > 0) {
+                                const unmappedSummary = unmapped
+                                    .map(k => `${k}(Sys ${agg[cKey][k].system}/출장 ${agg[cKey][k].trip})`)
+                                    .join(', ');
+                                unmappedLogs.push(`• ${cCfg.name} 미매핑(${unmapped.length}건): ${unmappedSummary}`);
+                            }
+
+                            cCfg.tripMetricLabel = periodMeta.tripMetricLabel;
+                            cCfg.shortTripLabel = periodMeta.shortTripLabel;
+                            cCfg.annualFactor = periodMeta.annualFactor;
+
+                            localStorage.setItem(cCfg.storageDataKey, JSON.stringify(targetList));
+                            localStorage.setItem(`${cCfg.storageDataKey}_meta`, JSON.stringify(periodMeta));
+                        });
+
+                        const activeCfg = CENTER_CONFIGS[activeCenterKey];
+                        if (activeCenterKey === 'cs3') {
+                            persistState(`${periodMeta.periodText} 반영됨`, ['gwangju', 'daejeon']);
+                            renderCs3SummaryView();
+                        } else if (activeCfg) {
+                            const cardLabelEl = document.getElementById('tripCardLabel');
+                            const colHeaderEl = document.getElementById('tripColHeader');
+                            if (cardLabelEl) cardLabelEl.innerText = `${activeCfg.shortTripLabel} 합계`;
+                            if (colHeaderEl) colHeaderEl.innerText = activeCfg.shortTripLabel;
+                            persistState(`${periodMeta.periodText} 반영됨`, ['gwangju', 'daejeon']);
+                            filterData();
+                        }
+
+                        const unmappedNotice = unmappedLogs.length > 0
+                            ? `\n\nℹ️ 기본 구역 목록 외 별도 권역 데이터:\n${unmappedLogs.join('\n')}`
+                            : '';
+
+                        alert(
+                            `✅ [${periodMeta.periodText} 지역별 출장 발생] 데이터 반영 완료!\n` +
+                            `• 광주센터: ${stats.gwangju.updated}개 구역 (System ${stats.gwangju.sysTotal.toLocaleString()} / 출장 ${stats.gwangju.tripTotal.toLocaleString()}건)\n` +
+                            `• 대전센터: ${stats.daejeon.updated}개 구역 (System ${stats.daejeon.sysTotal.toLocaleString()} / 출장 ${stats.daejeon.tripTotal.toLocaleString()}건)` +
+                            unmappedNotice
+                        );
+                        return;
+                    }
+
+                    // 2. 일반 요약표 / 내보내기 엑셀 양식 폴백 처리
+                    const activeCfg = CENTER_CONFIGS[activeCenterKey] || cfg;
+                    let updatedCount = 0;
+                    const updatedIds = new Set();
+
+                    workbook.SheetNames.forEach(sheetName => {
+                        const sheet = workbook.Sheets[sheetName];
+                        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+                        if (!rows || rows.length === 0) return;
+
+                        let headerRowIdx = -1, colRegion = -1, colSys = -1, colTrip = -1;
+                        for (let r = 0; r < Math.min(rows.length, 15); r++) {
+                            const row = rows[r];
+                            if (!row) continue;
+                            row.forEach((cell, cIdx) => {
+                                const text = String(cell || '').replace(/\s+/g, '').toLowerCase();
+                                if (text.includes('지역구분') || text === '지역' || text === '지역명' || text === '시군구') {
+                                    colRegion = cIdx; headerRowIdx = r;
+                                } else if (text === 'system' || text === 'sys' || text.includes('시스템')) {
+                                    colSys = cIdx;
+                                } else if (text.includes('출장') && !text.includes('d-avg') && !text.includes('평균')) {
+                                    colTrip = cIdx;
+                                }
+                            });
+                            if (colRegion !== -1 && colSys !== -1 && colTrip !== -1) break;
+                        }
+
+                        const startRow = headerRowIdx !== -1 ? headerRowIdx + 1 : 0;
+                        for (let r = startRow; r < rows.length; r++) {
+                            const row = rows[r];
+                            if (!row || row.length < 3) continue;
+
+                            const rName = colRegion !== -1 ? String(row[colRegion] || '').trim() : '';
+                            const sysVal = colSys !== -1 ? parseInt(String(row[colSys] || '').replace(/,/g, ''), 10) : NaN;
+                            const tripVal = colTrip !== -1 ? parseInt(String(row[colTrip] || '').replace(/,/g, ''), 10) : NaN;
+
+                            if (rName && !isNaN(sysVal) && !isNaN(tripVal)) {
+                                const normalizedTarget = rName.replace(/\s+/g, '');
+                                const matched = tableData.find(
+                                    d => !updatedIds.has(d.id) && d.region.replace(/\s+/g, '') === normalizedTarget
+                                );
+                                if (matched) {
+                                    matched.system = sysVal;
+                                    matched.trip = tripVal;
+                                    updatedIds.add(matched.id);
+                                    updatedCount++;
+                                }
+                            }
+                        }
+                    });
+
+                    if (updatedCount > 0) {
+                        persistState('엑셀 반영 저장됨');
+                        filterData();
+                        alert(`✅ 엑셀 파일에서 ${activeCfg.name} ${updatedCount}개 구역이 업데이트되었습니다!`);
+                    } else {
+                        alert(`❌ 일치하는 ${activeCfg.name} 지역명과 수치 열을 찾지 못했습니다.`);
+                    }
+                } catch (err) {
+                    console.error('[handleExcelUpload 오류]', err);
+                    alert('엑셀 파일을 처리하는 중 오류가 발생했습니다.');
+                } finally {
+                    inputEl.value = '';
+                }
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        function exportToExcel() {
+            const exportRows = tableData.map(item => ({
+                '그룹': item.group,
+                'Rotation': item.rotation,
+                '담당자': item.manager,
+                '시도': item.sido,
+                '지역구분': item.region,
+                'SYSTEM': item.system,
+                [cfg.tripMetricLabel]: item.trip,
+                '일평균 D-Avg': Number((item.trip / 365).toFixed(2))
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(exportRows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, `${cfg.name}_섹터현황`);
+            XLSX.writeFile(wb, `${cfg.name}_근무지역_재편성결과.xlsx`);
+        }
+
+        // =========================================================
+        // 시·군·구 + 읍·면·동 이중 정밀 행정경계 매핑 엔진
+        // =========================================================
+        function initRealMap() {
+            map = L.map('real-map').setView(cfg.mapCenter, cfg.mapZoom);
+
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
+                attribution: '© OpenStreetMap © CARTO',
+                subdomains: 'abcd',
+                maxZoom: 18
+            }).addTo(map);
+
+            markerLayerGroup = L.layerGroup().addTo(map);
+
+            const muniUrl = 'https://raw.githubusercontent.com/southkorea/southkorea-maps/master/kostat/2018/json/skorea-municipalities-2018-geo.json';
+            const subUrl = 'https://raw.githubusercontent.com/southkorea/southkorea-maps/master/kostat/2018/json/skorea-submunicipalities-2018-geo.json';
+
+            Promise.all([
+                fetch(muniUrl).then(r => r.json()),
+                fetch(subUrl).then(r => r.json()).catch(() => null)
+            ]).then(([muniData, subData]) => {
+                geoJsonMuni = muniData;
+                geoJsonSub = subData;
+                const statusEl = document.getElementById('geoStatus');
+                statusEl.innerHTML = geoJsonSub
+                    ? '✅ 시·군·구 + 읍·면·동 정밀 행정경계 적용 완료'
+                    : '✅ 시·군·구 행정경계 적용 완료';
+                setTimeout(() => { statusEl.style.display = 'none'; }, 3500);
+                if (activeCenterKey !== 'cs3') renderMapLayers(tableData);
+            }).catch(err => {
+                console.warn('GeoJSON 로드 실패:', err);
+                document.getElementById('geoStatus').innerHTML = '📍 실제 지도 위 구역 라벨 모드';
+                if (activeCenterKey !== 'cs3') renderMapLayers(tableData);
+            });
+        }
+
+        function findMatchingItemMuni(feature, dataList) {
+            const name = feature.properties.name;
+            const code = String(feature.properties.code || '');
+
+            if (activeCenterKey === 'gwangju') {
+                return dataList.find(item => {
+                    if (item.region === '벌교' && name === '보성군') return true;
+                    return name === item.region;
+                });
+            } else {
+                if (code.startsWith('25')) return dataList.find(item => item.region === '대전');
+                if (code.startsWith('29')) return dataList.find(item => item.region === '세종 조치원 제외');
+                if (code === '33041') return dataList.find(item => item.region === '상당구');
+                if (code === '33042') return dataList.find(item => item.region === '서원구');
+                if (code === '33043') return dataList.find(item => item.region === '흥덕구');
+                if (code === '33044') return dataList.find(item => item.region === '청원구 오창, 북이 제외');
+                if (code.startsWith('3401')) return dataList.find(item => item.region === '천안시');
+                return dataList.find(item => name === item.region || name.startsWith(item.region));
+            }
+        }
+
+        function findMatchingItemSub(feature, dataList) {
+            if (activeCenterKey !== 'daejeon') return null;
+            const name = String(feature.properties.name || '');
+            const code = String(feature.properties.code || '');
+
+            if (code.startsWith('33044') && (name.includes('오창') || name.includes('북이'))) {
+                return dataList.find(item => item.region === '청원구 오창, 북이');
+            }
+            if (code.startsWith('29') && name.includes('조치원')) {
+                return dataList.find(item => item.region === '세종 조치원');
+            }
+            if (code.startsWith('25040') && name.includes('관평')) {
+                return dataList.find(item => item.region === '대전 관평동');
+            }
+            if (code.startsWith('25040') && (name.includes('둔곡') || name.includes('구즉'))) {
+                return dataList.find(item => item.region === '대전 둔곡동');
+            }
+            if (code.startsWith('25040') && name.includes('신성')) {
+                return dataList.find(item => item.region === '대전 신성동');
+            }
+            if (code.startsWith('25050') && name.includes('신탄진')) {
+                return dataList.find(item => item.region === '대전 신탄진');
+            }
+            if (code.startsWith('25050') && (name.includes('상서') || name.includes('덕암'))) {
+                return dataList.find(item => item.region === '대전 상서동');
+            }
+            if (code.startsWith('25030') && name.includes('관저')) {
+                return dataList.find(item => item.region === '관저동 외20');
+            }
+            if (code.startsWith('34012') && (name.includes('성환') || name.includes('성거') || name.includes('직산') || name.includes('입장') || name.includes('불당'))) {
+                return dataList.find(item => item.region === '천안 일부');
+            }
+            if (code.startsWith('31210') && name.includes('장호원')) {
+                return dataList.find(item => item.region === '장호원읍');
+            }
+
+            return null;
+        }
+
+        function renderMapLayers(data) {
+            if (!map) return;
+
+            if (geoLayer) { map.removeLayer(geoLayer); }
+            if (subGeoLayer) { map.removeLayer(subGeoLayer); }
+            markerLayerGroup.clearLayers();
+
+            if (geoJsonMuni) {
+                geoLayer = L.geoJSON(geoJsonMuni, {
+                    filter: function(feature) {
+                        const code = String(feature.properties.code || '');
+                        if (activeCenterKey === 'gwangju') {
+                            return code.startsWith('24') || code.startsWith('35') || code.startsWith('36') || code === '34380';
+                        } else {
+                            return code.startsWith('25') || code.startsWith('29') || code.startsWith('33') || code.startsWith('34') || code === '35350';
+                        }
+                    },
+                    style: function(feature) {
+                        const matched = findMatchingItemMuni(feature, data);
+                        if (matched) {
+                            const color = getGroupColor(matched.group);
+                            return {
+                                fillColor: color,
+                                fillOpacity: 0.44,
+                                color: '#334155',
+                                weight: 1.4
+                            };
+                        } else {
+                            return {
+                                fillColor: '#cbd5e1',
+                                fillOpacity: 0.1,
+                                color: '#94a3b8',
+                                weight: 0.7
+                            };
+                        }
+                    },
+                    onEachFeature: function(feature, layer) {
+                        const matched = findMatchingItemMuni(feature, data);
+                        if (matched) {
+                            const dAvg = (matched.trip / 365).toFixed(2);
+                            const color = getGroupColor(matched.group);
+                            layer.bindPopup(`
+                                <div style="font-size:12px; line-height:1.5;">
+                                    <strong>${matched.sido} ${matched.region}</strong> <small style="color:#64748b;">(${feature.properties.name})</small><br>
+                                    그룹: <b style="color:${color};">${matched.group}</b> | 담당: <b>${matched.manager}</b><br>
+                                    SYSTEM: ${matched.system} | ${cfg.shortTripLabel}: <b>${matched.trip}</b><br>
+                                    일평균 D-Avg: ${dAvg}
+                                </div>
+                            `);
+                            layer.on('mouseover', function() { this.setStyle({ fillOpacity: 0.70, weight: 2.3 }); });
+                            layer.on('mouseout', function() { this.setStyle({ fillOpacity: 0.44, weight: 1.4 }); });
+                        }
+                    }
+                }).addTo(map);
+            }
+
+            if (geoJsonSub && activeCenterKey === 'daejeon') {
+                subGeoLayer = L.geoJSON(geoJsonSub, {
+                    filter: function(feature) {
+                        return findMatchingItemSub(feature, data) !== null;
+                    },
+                    style: function(feature) {
+                        const matched = findMatchingItemSub(feature, data);
+                        const color = getGroupColor(matched.group);
+                        return {
+                            fillColor: color,
+                            fillOpacity: 0.72,
+                            color: '#0f172a',
+                            weight: 1.8,
+                            dashArray: '3, 2'
+                        };
+                    },
+                    onEachFeature: function(feature, layer) {
+                        const matched = findMatchingItemSub(feature, data);
+                        if (matched) {
+                            const dAvg = (matched.trip / 365).toFixed(2);
+                            const color = getGroupColor(matched.group);
+                            layer.bindPopup(`
+                                <div style="font-size:12px; line-height:1.5;">
+                                    <strong>📍 [세부경계] ${matched.sido} ${matched.region}</strong><br>
+                                    행정동/읍면: <b>${feature.properties.name}</b><br>
+                                    그룹: <b style="color:${color};">${matched.group}</b> | 담당: <b>${matched.manager}</b><br>
+                                    SYSTEM: ${matched.system} | ${cfg.shortTripLabel}: <b>${matched.trip}</b><br>
+                                    일평균 D-Avg: ${dAvg}
+                                </div>
+                            `);
+                            layer.on('mouseover', function() { this.setStyle({ fillOpacity: 0.88, weight: 2.6 }); });
+                            layer.on('mouseout', function() { this.setStyle({ fillOpacity: 0.72, weight: 1.8 }); });
+                        }
+                    }
+                }).addTo(map);
+            }
+
+            data.forEach(item => {
+                const color = getGroupColor(item.group);
+                const dAvg = (item.trip / 365).toFixed(2);
+
+                const circleMarker = L.circleMarker([item.lat, item.lng], {
+                    radius: 4.5,
+                    fillColor: color,
+                    color: '#ffffff',
+                    weight: 1.5,
+                    opacity: 1,
+                    fillOpacity: 1
+                }).bindPopup(`
+                    <div style="font-size:12px; line-height:1.5;">
+                        <strong>${item.sido} ${item.region}</strong><br>
+                        그룹: <b style="color:${color};">${item.group}</b> | 담당: <b>${item.manager}</b><br>
+                        SYSTEM: ${item.system} | ${cfg.shortTripLabel}: <b>${item.trip}</b><br>
+                        일평균 D-Avg: ${dAvg}
+                    </div>
+                `);
+
+                circleMarker.bindTooltip(`${item.region}`, {
+                    permanent: true,
+                    direction: 'bottom',
+                    offset: [0, 2],
+                    className: 'permanent-region-label'
+                });
+
+                markerLayerGroup.addLayer(circleMarker);
+            });
+        }
+
+        function renderDashboard(data) {
+            if (activeCenterKey === 'cs3') return;
+            updateFilterOptions();
+
+            const tbody = document.getElementById('tableBody');
+            const sectorContainer = document.getElementById('sectorContainer');
+            tbody.innerHTML = '';
+            sectorContainer.innerHTML = '';
+
+            let totalSys = 0, totalTrp = 0;
+
+            data.forEach(item => {
+                const ratioAvg = item.system > 0 ? (item.trip / item.system).toFixed(2) : '0.00';
+                totalSys += Number(item.system);
+                totalTrp += Number(item.trip);
+                const grpColor = getGroupColor(item.group);
+
+                const tr = document.createElement('tr');
+                tr.setAttribute('draggable', 'true');
+                tr.ondragstart = (ev) => drag(ev, item.id);
+                tr.title = '이 행을 드래그하여 우측 담당자 카드에 놓으면 담당자가 변경됩니다.';
+                tr.innerHTML = `
+                    <td><span style="color:${grpColor}; font-weight:bold;">■</span> ${item.group}</td>
+                    <td><b>${item.manager}</b></td>
+                    <td style="text-align:left; padding-left:6px;"><span class="drag-handle">⋮⋮</span>${item.region}</td>
+                    <td>${item.system}</td>
+                    <td><b>${item.trip}</b></td>
+                    <td>${ratioAvg}</td>
+                    <td class="action-btns" onclick="event.stopPropagation()">
+                        <button class="btn-edit" onclick="openEditModal(${item.id})">수정</button>
+                        <button class="btn-delete" onclick="deleteData(${item.id})">삭제</button>
+                    </td>
+                `;
+                tr.onclick = () => focusRegion(item.lat, item.lng);
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('totalSystem').innerText = totalSys.toLocaleString();
+            document.getElementById('totalTrip').innerText = totalTrp.toLocaleString();
+            document.getElementById('avgDAvg').innerText = totalSys > 0 ? (totalTrp / totalSys).toFixed(2) : '0.00';
+
+            const groupMap = {};
+
+            tableData.forEach(item => {
+                if (!groupMap[item.group]) groupMap[item.group] = {};
+                const mgrKey = `${item.manager}_${item.rotation}`;
+                if (!groupMap[item.group][mgrKey]) {
+                    groupMap[item.group][mgrKey] = { manager: item.manager, rotation: item.rotation, regions: [], totalSys: 0, totalTrip: 0 };
+                }
+                groupMap[item.group][mgrKey].regions.push(item);
+                groupMap[item.group][mgrKey].totalSys += Number(item.system);
+                groupMap[item.group][mgrKey].totalTrip += Number(item.trip);
+            });
+
+            const sortedGroups = Object.keys(groupMap).sort((a, b) => {
+                const idxA = cfg.groupOrder.indexOf(a);
+                const idxB = cfg.groupOrder.indexOf(b);
+                return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+            });
+
+            sortedGroups.forEach(grp => {
+                const groupDiv = document.createElement('div');
+                const grpColor = getGroupColor(grp);
+                groupDiv.className = 'group-section';
+                groupDiv.style.borderTopColor = grpColor;
+                
+                let groupSys = 0, groupTrip = 0;
+                let cardsHtml = '';
+
+                for (const mKey in groupMap[grp]) {
+                    const info = groupMap[grp][mKey];
+                    groupSys += info.totalSys;
+                    groupTrip += info.totalTrip;
+                    const mgrDailyAvg = (info.totalTrip / 365).toFixed(2);
+
+                    cardsHtml += `
+                        <div class="sector-card" style="border-left-color: ${grpColor};"
+                             data-manager="${info.manager}" data-group="${grp}" data-rotation="${info.rotation}"
+                             ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="drop(event, '${info.manager}', '${grp}', '${info.rotation}')">
+                            <h3>
+                                <span>
+                                    <strong style="color:${grpColor};">●</strong> ${info.manager} <small style="font-size:11px;color:#666;">(${info.rotation})</small>
+                                    <button class="btn-bulk-mgr" onclick="openBulkModal('${info.manager}')" title="${info.manager} 담당 구역 전체를 다른 담당자로 일괄 변경">일괄변경</button>
+                                </span>
+                                <span class="badge">Sys: ${info.totalSys} | 출장: ${info.totalTrip} | 일평균: ${mgrDailyAvg}</span>
+                            </h3>
+                            <div class="sector-regions">
+                                ${info.regions.map(r => `
+                                    <div class="region-tag" data-region-id="${r.id}" draggable="true" ondragstart="drag(event, ${r.id})" onclick="focusRegion(${r.lat}, ${r.lng})">
+                                        ${r.region} <span>(출:${r.trip})</span>
+                                        <button type="button" class="tag-del-btn" title="${r.region} 구역 삭제" onclick="event.stopPropagation(); deleteData(${r.id});">×</button>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                const grpDailyAvg = (groupTrip / 365).toFixed(2);
+                groupDiv.innerHTML = `
+                    <h2>
+                        <div class="group-title-wrap">
+                            <span>📂 ${grp} 섹터</span>
+                            <input type="color" class="group-color-picker" value="${grpColor}" title="${grp} 섹터 지도 색상 변경" onchange="updateGroupColor('${grp}', this.value)">
+                        </div>
+                        <span class="grp-stat">Sys: ${groupSys} | 출장: ${groupTrip} | 일평균: ${grpDailyAvg}</span>
+                    </h2>
+                    ${cardsHtml}
+                `;
+                sectorContainer.appendChild(groupDiv);
+            });
+
+            renderMapLayers(data);
+        }
+
+        function assignRegionToManager(regionId, newManager, newGroup, newRotation) {
+            const item = tableData.find(d => d.id === Number(regionId));
+            if (!item) return;
+            if (item.manager === newManager && item.group === newGroup && item.rotation === newRotation) return;
+
+            item.manager = newManager;
+            item.group = newGroup;
+            item.rotation = newRotation;
+            persistState('배정 변경 저장됨');
+
+            const managerFilterEl = document.getElementById('managerFilter');
+            const groupFilterEl = document.getElementById('groupFilter');
+            if (managerFilterEl.value !== "" && managerFilterEl.value !== newManager) { managerFilterEl.value = ""; }
+            if (groupFilterEl.value !== "" && groupFilterEl.value !== newGroup) { groupFilterEl.value = ""; }
+
+            filterData();
+        }
+
+        function focusRegion(lat, lng) { if (map) { map.flyTo([lat, lng], 11, { duration: 0.8 }); } }
+        function allowDrop(ev) { ev.preventDefault(); ev.currentTarget.classList.add('drag-over'); }
+        function leaveDrop(ev) { ev.currentTarget.classList.remove('drag-over'); }
+        function drag(ev, id) { ev.dataTransfer.setData("text/plain", id); }
+
+        function drop(ev, newManager, newGroup, newRotation) {
+            ev.preventDefault();
+            ev.currentTarget.classList.remove('drag-over');
+            const regionId = ev.dataTransfer.getData('text/plain');
+            assignRegionToManager(regionId, newManager, newGroup, newRotation);
+        }
+
+        // 모바일 터치 드래그 앤 드롭 지원 (스마트폰에서 구역 태그 길게 눌러 섹터 이동)
+        (function initMobileTouchDrag() {
+            let touchDragId = null;
+            let touchGhost = null;
+            let activeCard = null;
+            let holdTimer = null;
+
+            document.addEventListener('touchstart', function(e) {
+                const tag = e.target.closest('.region-tag');
+                if (!tag || e.target.closest('.tag-del-btn')) return;
+
+                const touch = e.touches[0];
+                const regionId = tag.getAttribute('data-region-id');
+                if (!regionId) return;
+
+                holdTimer = setTimeout(() => {
+                    touchDragId = regionId;
+                    touchGhost = tag.cloneNode(true);
+                    touchGhost.style.position = 'fixed';
+                    touchGhost.style.zIndex = '9999';
+                    touchGhost.style.pointerEvents = 'none';
+                    touchGhost.style.opacity = '0.88';
+                    touchGhost.style.transform = 'scale(1.08)';
+                    touchGhost.style.boxShadow = '0 6px 16px rgba(0,0,0,0.28)';
+                    touchGhost.style.left = (touch.clientX - 35) + 'px';
+                    touchGhost.style.top = (touch.clientY - 18) + 'px';
+                    document.body.appendChild(touchGhost);
+                }, 220);
+            }, { passive: true });
+
+            document.addEventListener('touchmove', function(e) {
+                if (!touchDragId) {
+                    clearTimeout(holdTimer);
+                    return;
+                }
+                e.preventDefault();
+                const touch = e.touches[0];
+                if (touchGhost) {
+                    touchGhost.style.left = (touch.clientX - 35) + 'px';
+                    touchGhost.style.top = (touch.clientY - 18) + 'px';
+                }
+                const elUnder = document.elementFromPoint(touch.clientX, touch.clientY);
+                const card = elUnder ? elUnder.closest('.sector-card') : null;
+                if (activeCard && activeCard !== card) activeCard.classList.remove('drag-over');
+                if (card) {
+                    card.classList.add('drag-over');
+                    activeCard = card;
+                } else {
+                    activeCard = null;
+                }
+            }, { passive: false });
+
+            document.addEventListener('touchend', function() {
+                clearTimeout(holdTimer);
+                if (touchGhost) {
+                    touchGhost.remove();
+                    touchGhost = null;
+                }
+                if (touchDragId && activeCard) {
+                    activeCard.classList.remove('drag-over');
+                    const mgr = activeCard.getAttribute('data-manager');
+                    const grp = activeCard.getAttribute('data-group');
+                    const rot = activeCard.getAttribute('data-rotation');
+                    assignRegionToManager(touchDragId, mgr, grp, rot);
+                }
+                touchDragId = null;
+                activeCard = null;
+            });
+        })();
+
+        function filterData() {
+            const groupVal = document.getElementById('groupFilter').value;
+            const managerVal = document.getElementById('managerFilter').value;
+            const searchVal = document.getElementById('searchInput').value.toLowerCase();
+
+            const filtered = tableData.filter(item => {
+                const matchGroup = groupVal === "" || item.group === groupVal;
+                const matchManager = managerVal === "" || item.manager === managerVal;
+                const matchSearch = item.region.toLowerCase().includes(searchVal) || item.sido.toLowerCase().includes(searchVal);
+                return matchGroup && matchManager && matchSearch;
+            });
+
+            renderDashboard(filtered);
+        }
+
+        function openAddModal() {
+            document.getElementById('modalTitle').innerText = `${cfg.name} 새 지역 데이터 추가`;
+            document.getElementById('mId').value = '';
+            document.getElementById('mGroup').value = cfg.defaultGroup;
+            document.getElementById('mRotation').value = cfg.defaultRotation;
+            document.getElementById('mManager').value = cfg.defaultManager;
+            document.getElementById('mSido').value = cfg.defaultSido;
+            document.getElementById('mRegion').value = '';
+            document.getElementById('mLat').value = cfg.defaultLat;
+            document.getElementById('mLng').value = cfg.defaultLng;
+            document.getElementById('mSystem').value = 50;
+            document.getElementById('mTrip').value = 60;
+            document.getElementById('btnModalDelete').style.display = 'none';
+            document.getElementById('dataModal').style.display = 'flex';
+        }
+
+        function openEditModal(id) {
+            const item = tableData.find(d => d.id === id);
+            if (!item) return;
+
+            document.getElementById('modalTitle').innerText = `${cfg.name} 지역 데이터 수정 / 삭제`;
+            document.getElementById('mId').value = item.id;
+            document.getElementById('mGroup').value = item.group;
+            document.getElementById('mRotation').value = item.rotation;
+            document.getElementById('mManager').value = item.manager;
+            document.getElementById('mSido').value = item.sido;
+            document.getElementById('mRegion').value = item.region;
+            document.getElementById('mLat').value = item.lat;
+            document.getElementById('mLng').value = item.lng;
+            document.getElementById('mSystem').value = item.system;
+            document.getElementById('mTrip').value = item.trip;
+            document.getElementById('btnModalDelete').style.display = 'inline-block';
+            document.getElementById('dataModal').style.display = 'flex';
+        }
+
+        function closeModal() { document.getElementById('dataModal').style.display = 'none'; }
+
+        function deleteFromModal() {
+            const id = Number(document.getElementById('mId').value);
+            if (id) { closeModal(); deleteData(id); }
+        }
+
+        function saveData() {
+            const id = document.getElementById('mId').value;
+            const group = document.getElementById('mGroup').value.trim();
+            const rotation = document.getElementById('mRotation').value.trim();
+            const manager = document.getElementById('mManager').value.trim();
+            const sido = document.getElementById('mSido').value.trim();
+            const region = document.getElementById('mRegion').value.trim();
+            const lat = parseFloat(document.getElementById('mLat').value) || cfg.defaultLat;
+            const lng = parseFloat(document.getElementById('mLng').value) || cfg.defaultLng;
+            const system = parseInt(document.getElementById('mSystem').value) || 0;
+            const trip = parseInt(document.getElementById('mTrip').value) || 0;
+
+            if (!region) { alert('지역구분(시/군/구) 이름을 입력해 주세요.'); return; }
+
+            if (id) {
+                const index = tableData.findIndex(d => d.id == id);
+                if (index !== -1) {
+                    tableData[index] = { id: Number(id), group, rotation, manager, sido, region, lat, lng, system, trip };
+                }
+            } else {
+                tableData.push({ id: Date.now(), group, rotation, manager, sido, region, lat, lng, system, trip });
+            }
+
+            persistState('구역 저장됨');
+            closeModal();
+            filterData();
+        }
+
+        function deleteData(id) {
+            const target = tableData.find(d => d.id === id);
+            const label = target ? `[${target.sido} ${target.region}]` : '이';
+            if (confirm(`${label} 구역 데이터를 삭제하시겠습니까?`)) {
+                tableData = tableData.filter(d => d.id !== id);
+                persistState('구역 삭제 저장됨');
+                filterData();
+            }
+        }
+
+        function resetData() {
+            if (confirm(`모든 데이터와 조별 색상을 [${cfg.name}] 원본 상태로 되돌리시겠습니까?\n(클라우드 연결 시 다른 기기에도 초기화 상태가 반영됩니다)`)) {
+                localStorage.removeItem(cfg.storageDataKey);
+                localStorage.removeItem(cfg.storageColorKey);
+                localStorage.removeItem(`${cfg.storageDataKey}_meta`);
+                tableData = JSON.parse(JSON.stringify(cfg.defaultData));
+                groupColors = { ...cfg.defaultGroupColors };
+                if (map) map.setView(cfg.mapCenter, cfg.mapZoom);
+                persistState(`${cfg.name} 초기화됨`);
+                filterData();
+            }
+        }
+
+        window.onload = function() {
+            restoreSavedPeriodMeta();
+            initRealMap();
+            loadCenterState(activeCenterKey);
+            if (activeCenterKey !== 'cs3') {
+                renderDashboard(tableData);
+            }
+
+            // 저장된 Firebase 설정 또는 기본 설정이 있으면 즉시 실시간 동기화 시작
+            const storedFbRaw = localStorage.getItem(FIREBASE_CFG_STORAGE_KEY);
+            const fbCfg = storedFbRaw ? JSON.parse(storedFbRaw) : DEFAULT_FIREBASE_CONFIG;
+            if (fbCfg) {
+                initFirebaseSync(fbCfg, getActiveRoomId());
+            }
+        };
+    </script>
+</body>
+</html>

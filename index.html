@@ -812,19 +812,36 @@
                     <input type="text" id="mManager" list="existingManagersList">
                 </div>
                 <div class="form-group">
-                    <label>시도</label>
-                    <input type="text" id="mSido">
+                    <label>시·도 선택 (위치 기준)</label>
+                    <select id="mSidoSelect" onchange="onModalSidoChange()"></select>
                 </div>
             </div>
-            <div class="form-group"><label>지역구분 (시/군/구/동)</label><input type="text" id="mRegion"></div>
+            <div class="form-group">
+                <label>시·군·구 선택 (지도 위치 자동 매칭)</label>
+                <select id="mSigunguSelect" onchange="onModalSigunguChange()"></select>
+                <div id="mCoordPreview" style="font-size:11px; color:#0f766e; margin-top:4px; font-weight:600;"></div>
+            </div>
             <div class="form-row">
-                <div class="form-group"><label>위도 (Lat)</label><input type="number" step="0.0001" id="mLat"></div>
-                <div class="form-group"><label>경도 (Lng)</label><input type="number" step="0.0001" id="mLng"></div>
+                <div class="form-group" style="flex: 0.7;">
+                    <label>표시 시도</label>
+                    <input type="text" id="mSido" placeholder="예: 전남">
+                </div>
+                <div class="form-group" style="flex: 1.3;">
+                    <label>지역구분 (표시명 · 세부 동/읍 수정 가능)</label>
+                    <input type="text" id="mRegion" placeholder="예: 나주시">
+                </div>
             </div>
             <div class="form-row">
                 <div class="form-group"><label>SYSTEM</label><input type="number" id="mSystem"></div>
                 <div class="form-group"><label id="mTripLabel">출장 건수</label><input type="number" id="mTrip"></div>
             </div>
+            <details style="margin-top:4px; font-size:11px; color:#64748b;">
+                <summary style="cursor:pointer; font-weight:bold;">고급: 위도·경도 좌표 직접 수정</summary>
+                <div class="form-row" style="margin-top:6px;">
+                    <div class="form-group"><label>위도 (Lat)</label><input type="number" step="0.0001" id="mLat" oninput="updateCoordPreviewText()"></div>
+                    <div class="form-group"><label>경도 (Lng)</label><input type="number" step="0.0001" id="mLng" oninput="updateCoordPreviewText()"></div>
+                </div>
+            </details>
             <div class="modal-buttons">
                 <button type="button" id="btnModalDelete" class="btn-modal-del" style="display:none;" onclick="deleteFromModal()">구역 삭제</button>
                 <div class="modal-buttons-right">
@@ -2713,6 +2730,144 @@
             ));
         }
 
+        const SIDO_CODE_PREFIX_MAP = {
+            '11': '서울', '21': '부산', '22': '대구', '23': '인천', '24': '광주',
+            '25': '대전', '26': '울산', '29': '세종', '31': '경기', '32': '강원',
+            '33': '충북', '34': '충남', '35': '전북', '36': '전남', '37': '경북',
+            '38': '경남', '39': '제주'
+        };
+        let cachedRegionCatalog = null;
+
+        function computeGeoFeatureCenter(feature) {
+            if (!feature || !feature.geometry || !feature.geometry.coordinates) return null;
+            let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
+            const walk = (coords) => {
+                if (!Array.isArray(coords) || coords.length === 0) return;
+                if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
+                    if (coords[0] < minLng) minLng = coords[0];
+                    if (coords[0] > maxLng) maxLng = coords[0];
+                    if (coords[1] < minLat) minLat = coords[1];
+                    if (coords[1] > maxLat) maxLat = coords[1];
+                } else {
+                    for (let i = 0; i < coords.length; i++) walk(coords[i]);
+                }
+            };
+            walk(feature.geometry.coordinates);
+            if (!isFinite(minLat) || !isFinite(minLng)) return null;
+            return {
+                lat: Number(((minLat + maxLat) / 2).toFixed(4)),
+                lng: Number(((minLng + maxLng) / 2).toFixed(4))
+            };
+        }
+
+        function getRegionCatalog() {
+            if (cachedRegionCatalog && geoJsonMuni && cachedRegionCatalog.hasGeo) return cachedRegionCatalog.items;
+            const mapByKey = new Map();
+            const addEntry = (sido, region, lat, lng, sourceRank) => {
+                if (!sido || !region || !isFinite(lat) || !isFinite(lng)) return;
+                const key = `${sido}::${region}`;
+                const existing = mapByKey.get(key);
+                if (!existing || sourceRank < existing.rank) {
+                    mapByKey.set(key, { sido, region, lat, lng, rank: sourceRank });
+                }
+            };
+
+            if (geoJsonMuni && Array.isArray(geoJsonMuni.features)) {
+                geoJsonMuni.features.forEach(f => {
+                    const code = String(f.properties?.code || '');
+                    const name = String(f.properties?.name || '').trim();
+                    const sido = SIDO_CODE_PREFIX_MAP[code.slice(0, 2)];
+                    const center = computeGeoFeatureCenter(f);
+                    if (sido && name && center) addEntry(sido, name, center.lat, center.lng, 1);
+                });
+            }
+
+            ['gwangju', 'daejeon'].forEach(cKey => {
+                (CENTER_CONFIGS[cKey].defaultData || []).forEach(d => addEntry(d.sido, d.region, Number(d.lat), Number(d.lng), 2));
+            });
+            (tableData || []).forEach(d => addEntry(d.sido, d.region, Number(d.lat), Number(d.lng), 3));
+
+            const items = Array.from(mapByKey.values()).sort((a, b) => a.sido.localeCompare(b.sido, 'ko') || a.region.localeCompare(b.region, 'ko'));
+            cachedRegionCatalog = { hasGeo: Boolean(geoJsonMuni), items };
+            return items;
+        }
+
+        function updateCoordPreviewText() {
+            const lat = parseFloat(document.getElementById('mLat').value);
+            const lng = parseFloat(document.getElementById('mLng').value);
+            const sido = document.getElementById('mSido').value.trim();
+            const region = document.getElementById('mRegion').value.trim();
+            const el = document.getElementById('mCoordPreview');
+            if (!el) return;
+            if (isFinite(lat) && isFinite(lng)) {
+                el.innerText = `📍 지도 위치: ${sido || '-'} ${region || '(미입력)'} (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+            } else {
+                el.innerText = '';
+            }
+        }
+
+        function populateModalSidoSelect(targetSido = '', targetRegion = '', preserveFields = false) {
+            const catalog = getRegionCatalog();
+            const priorityOrder = activeCenterKey === 'daejeon'
+                ? ['대전', '세종', '충남', '충북', '경기', '전북']
+                : ['광주', '전남', '전북', '충남'];
+            const allSidos = [...new Set(catalog.map(c => c.sido))].sort((a, b) => {
+                const ia = priorityOrder.indexOf(a), ib = priorityOrder.indexOf(b);
+                if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+                return a.localeCompare(b, 'ko');
+            });
+
+            const sidoSelect = document.getElementById('mSidoSelect');
+            sidoSelect.innerHTML = allSidos.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+            if (targetSido && allSidos.includes(targetSido)) {
+                sidoSelect.value = targetSido;
+            } else if (allSidos.includes(cfg.defaultSido)) {
+                sidoSelect.value = cfg.defaultSido;
+            }
+            onModalSidoChange(targetRegion, preserveFields);
+        }
+
+        function onModalSidoChange(targetRegion = '', preserveFields = false) {
+            const selectedSido = document.getElementById('mSidoSelect').value;
+            const list = getRegionCatalog().filter(c => c.sido === selectedSido);
+            const sigunguSelect = document.getElementById('mSigunguSelect');
+
+            let optionsHtml = `<option value="">-- 시·군·구 선택 --</option>`;
+            optionsHtml += list.map(item =>
+                `<option value="${escapeHtml(item.region)}" data-lat="${item.lat}" data-lng="${item.lng}">${escapeHtml(item.sido)} ${escapeHtml(item.region)}</option>`
+            ).join('');
+            sigunguSelect.innerHTML = optionsHtml;
+
+            if (targetRegion) {
+                const exact = list.find(c => c.region === targetRegion);
+                const partial = exact || list.find(c => targetRegion.startsWith(c.region) || c.region.includes(targetRegion));
+                if (partial) sigunguSelect.value = partial.region;
+            } else if (!preserveFields && list.length > 0) {
+                sigunguSelect.selectedIndex = 1;
+            }
+
+            if (!preserveFields) {
+                onModalSigunguChange();
+            } else {
+                updateCoordPreviewText();
+            }
+        }
+
+        function onModalSigunguChange() {
+            const sidoSelect = document.getElementById('mSidoSelect');
+            const sigunguSelect = document.getElementById('mSigunguSelect');
+            const opt = sigunguSelect.options[sigunguSelect.selectedIndex];
+            if (!opt || !opt.value) {
+                updateCoordPreviewText();
+                return;
+            }
+            document.getElementById('mSido').value = sidoSelect.value;
+            document.getElementById('mRegion').value = opt.value;
+            document.getElementById('mLat').value = opt.getAttribute('data-lat') || cfg.defaultLat;
+            document.getElementById('mLng').value = opt.getAttribute('data-lng') || cfg.defaultLng;
+            updateCoordPreviewText();
+        }
+
         function openAddModal() {
             if (!requireEditPermission()) return;
             document.getElementById('modalTitle').innerText = `${cfg.name} 새 지역 데이터 추가`;
@@ -2727,6 +2882,7 @@
             document.getElementById('mSystem').value = 50;
             document.getElementById('mTrip').value = 60;
             document.getElementById('btnModalDelete').style.display = 'none';
+            populateModalSidoSelect(cfg.defaultSido, '', false);
             document.getElementById('dataModal').style.display = 'flex';
         }
 
@@ -2746,6 +2902,7 @@
             document.getElementById('mSystem').value = item.system;
             document.getElementById('mTrip').value = item.trip;
             document.getElementById('btnModalDelete').style.display = 'inline-block';
+            populateModalSidoSelect(item.sido, item.region, true);
             document.getElementById('dataModal').style.display = 'flex';
         }
 

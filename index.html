@@ -552,12 +552,18 @@
         }
 
         /* 인쇄(PDF 저장) 최적화 */
+        .ppt-print-all { display: none; }
+        .header-btns button:disabled { opacity: 0.45; cursor: not-allowed; }
         @media print {
             body { background: white !important; height: auto !important; overflow: visible !important; }
             header, .main-container, .ppt-toolbar, .cs3-container, .mobile-panel-bar { display: none !important; }
             .ppt-container { display: block !important; background: white !important; }
             .ppt-stage { padding: 0 !important; }
             .ppt-slide { box-shadow: none !important; border: none !important; max-width: 100% !important; min-height: auto !important; }
+            body.print-all-slides .ppt-stage { display: none !important; }
+            body.print-all-slides .ppt-print-all { display: block !important; }
+            body.print-all-slides .ppt-print-page { page-break-after: always; break-after: page; margin-bottom: 0; }
+            body.print-all-slides .ppt-print-page:last-child { page-break-after: auto; break-after: auto; }
         }
     </style>
 </head>
@@ -586,6 +592,7 @@
                 <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" style="display:none;" onchange="handleExcelUpload(event)">
             </label>
             <button onclick="openRankingModal()" style="background: #6a4c93;">📊 담당자별 순위 비교</button>
+            <button class="edit-only" id="btnUndo" onclick="undoLastAction()" style="background: #475569;" title="최근 변경 취소 (Ctrl+Z)" disabled>↩ 실행 취소</button>
             <button class="edit-only" onclick="openBulkModal()" style="background: #f77f00;">🔄 담당자 일괄변경</button>
             <button onclick="exportToExcel()" style="background: #2a9d8f;">📑 엑셀 내보내기</button>
             <button class="edit-only" onclick="openAddModal()" style="background: #2b9348;">+ 구역 추가</button>
@@ -611,7 +618,7 @@
                 <select id="managerFilter" onchange="filterData()">
                     <option value="">전체 담당자</option>
                 </select>
-                <input type="text" id="searchInput" placeholder="지역 검색..." onkeyup="filterData()" style="width: 100px;">
+                <input type="text" id="searchInput" placeholder="지역 검색..." onkeyup="filterDataDebounced()" style="width: 100px;">
             </div>
 
             <div class="summary-cards">
@@ -625,7 +632,7 @@
                 </div>
                 <div class="card">
                     <h3>발생률 (출장/Sys)</h3>
-                    <p id="avgDAvg">0.00</p>
+                    <p id="tripPerSysRatio">0.00</p>
                 </div>
             </div>
 
@@ -668,13 +675,15 @@
                 <button type="button" style="background:#475569;" onclick="prevPptSlide()">◀ 이전</button>
                 <button type="button" style="background:#475569;" onclick="nextPptSlide()">다음 ▶</button>
                 <button type="button" style="background:#0284c7;" onclick="toggleFullscreenPpt()">🖥️ 전체화면</button>
-                <button type="button" style="background:#0d9488;" onclick="window.print()">🖨️ 인쇄/PDF</button>
+                <button type="button" style="background:#0d9488;" onclick="window.print()">🖨️ 현재 슬라이드 인쇄</button>
+                <button type="button" style="background:#7c3aed;" onclick="printAllPptSlides()">🖨️ 전체 인쇄/PDF</button>
                 <button type="button" style="background:#e11d48;" onclick="togglePptView()">✕ 편집 복귀</button>
             </div>
         </div>
         <div class="ppt-stage">
             <div class="ppt-slide" id="pptSlideCanvas"></div>
         </div>
+        <div class="ppt-print-all" id="pptPrintAllContainer"></div>
     </div>
 
     <!-- [뷰 3] CS3팀 전체 센터 비교 요약 페이지 -->
@@ -745,6 +754,7 @@
             <div class="modal-buttons">
                 <button type="button" class="btn-modal-del" onclick="disconnectFirebaseCloud()">연결 해제</button>
                 <div class="modal-buttons-right">
+                    <button type="button" class="btn-save" style="background:#475569;" onclick="copyCloudRoomLink()" title="방 ID가 포함된 공유 URL 복사">🔗 방 링크 복사</button>
                     <button type="button" class="btn-save edit-only" style="background:#0284c7;" onclick="forcePushAllToCloud()" title="내 PC의 현재 데이터를 클라우드로 즉시 덮어쓰기 업로드">⬆️ 현재 내 데이터로 덮어쓰기</button>
                     <button type="button" class="btn-save" onclick="saveAndConnectFirebase()">연결 및 동기화 시작</button>
                 </div>
@@ -920,6 +930,11 @@
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
+        }
+
+        function calcAnnualDailyAvg(trip, centerCfg = cfg) {
+            const factor = (centerCfg && Number(centerCfg.annualFactor)) || 1;
+            return (((Number(trip) || 0) * factor) / 365).toFixed(2);
         }
 
         function getEditPin() {
@@ -1139,7 +1154,23 @@
             }
         }
 
+        function getUrlRoomParam() {
+            try {
+                const searchParams = new URLSearchParams(window.location.search);
+                const fromQuery = searchParams.get('room');
+                if (fromQuery && fromQuery.trim()) return fromQuery.trim();
+                const hashMatch = window.location.hash.match(/room=([^&]+)/);
+                if (hashMatch && hashMatch[1]) return decodeURIComponent(hashMatch[1]).trim();
+            } catch (e) {}
+            return '';
+        }
+
         function getActiveRoomId() {
+            const urlRoom = getUrlRoomParam();
+            if (urlRoom) {
+                localStorage.setItem(FIREBASE_ROOM_STORAGE_KEY, urlRoom);
+                return urlRoom;
+            }
             return (localStorage.getItem(FIREBASE_ROOM_STORAGE_KEY) || 'gnservice_cs3_sector_live').trim() || 'gnservice_cs3_sector_live';
         }
 
@@ -1170,42 +1201,45 @@
                         if (!remote || remote.updatedBy === CLIENT_SESSION_ID) return;
 
                         isApplyingRemoteUpdate = true;
-                        const cCfg = CENTER_CONFIGS[cKey];
+                        try {
+                            const cCfg = CENTER_CONFIGS[cKey];
 
-                        if (Array.isArray(remote.tableData)) {
-                            localStorage.setItem(cCfg.storageDataKey, JSON.stringify(remote.tableData));
-                            if (activeCenterKey === cKey) tableData = remote.tableData;
-                        }
-                        if (remote.groupColors) {
-                            localStorage.setItem(cCfg.storageColorKey, JSON.stringify(remote.groupColors));
-                            if (activeCenterKey === cKey) groupColors = remote.groupColors;
-                        }
-                        if (Array.isArray(remote.savedSlots)) {
-                            localStorage.setItem(cCfg.storageSlotsKey, JSON.stringify(remote.savedSlots));
-                            if (activeCenterKey === cKey) savedSlots = remote.savedSlots;
-                        }
-                        if (remote.periodMeta) {
-                            cCfg.tripMetricLabel = remote.periodMeta.tripMetricLabel || cCfg.tripMetricLabel;
-                            cCfg.shortTripLabel = remote.periodMeta.shortTripLabel || cCfg.shortTripLabel;
-                            cCfg.annualFactor = remote.periodMeta.annualFactor || cCfg.annualFactor;
-                            localStorage.setItem(`${cCfg.storageDataKey}_meta`, JSON.stringify(remote.periodMeta));
-                        }
+                            if (Array.isArray(remote.tableData)) {
+                                localStorage.setItem(cCfg.storageDataKey, JSON.stringify(remote.tableData));
+                                if (activeCenterKey === cKey) tableData = remote.tableData;
+                            }
+                            if (remote.groupColors) {
+                                localStorage.setItem(cCfg.storageColorKey, JSON.stringify(remote.groupColors));
+                                if (activeCenterKey === cKey) groupColors = remote.groupColors;
+                            }
+                            if (Array.isArray(remote.savedSlots)) {
+                                localStorage.setItem(cCfg.storageSlotsKey, JSON.stringify(remote.savedSlots));
+                                if (activeCenterKey === cKey) savedSlots = remote.savedSlots;
+                            }
+                            if (remote.periodMeta) {
+                                cCfg.tripMetricLabel = remote.periodMeta.tripMetricLabel || cCfg.tripMetricLabel;
+                                cCfg.shortTripLabel = remote.periodMeta.shortTripLabel || cCfg.shortTripLabel;
+                                cCfg.annualFactor = remote.periodMeta.annualFactor || cCfg.annualFactor;
+                                localStorage.setItem(`${cCfg.storageDataKey}_meta`, JSON.stringify(remote.periodMeta));
+                            }
 
-                        const now = new Date();
-                        const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
-                        const badge = document.getElementById('autoSaveStatus');
-                        if (badge) badge.innerText = `🔄 다른 기기 변경 반영 (${timeStr})`;
+                            const now = new Date();
+                            const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+                            const badge = document.getElementById('autoSaveStatus');
+                            if (badge) badge.innerText = `🔄 다른 기기 변경 반영 (${timeStr})`;
 
-                        if (activeCenterKey === 'cs3') {
-                            renderCs3SummaryView();
-                        } else if (activeCenterKey === cKey) {
-                            document.getElementById('tripCardLabel').innerText = `${cfg.shortTripLabel} 합계`;
-                            document.getElementById('tripColHeader').innerText = cfg.shortTripLabel;
-                            filterData();
-                            if (isPptMode) renderPptView();
-                            if (document.getElementById('saveModal').style.display === 'flex') renderSavedSlots();
+                            if (activeCenterKey === 'cs3') {
+                                renderCs3SummaryView();
+                            } else if (activeCenterKey === cKey) {
+                                document.getElementById('tripCardLabel').innerText = `${cfg.shortTripLabel} 합계`;
+                                document.getElementById('tripColHeader').innerText = cfg.shortTripLabel;
+                                filterData();
+                                if (isPptMode) renderPptView();
+                                if (document.getElementById('saveModal').style.display === 'flex') renderSavedSlots();
+                            }
+                        } finally {
+                            isApplyingRemoteUpdate = false;
                         }
-                        isApplyingRemoteUpdate = false;
                     }, err => {
                         console.error('Firestore 수신 오류:', err);
                         updateCloudBadgeUI(false, '🔴 클라우드 권한/네트워크 오류');
@@ -1287,6 +1321,18 @@
             alert('클라우드 동기화가 해제되고 로컬 모드로 전환되었습니다.');
         }
 
+        function copyCloudRoomLink() {
+            const roomId = (document.getElementById('cloudRoomId').value || getActiveRoomId()).trim() || 'gnservice_cs3_sector_live';
+            const shareUrl = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(roomId)}`;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(shareUrl).then(() => {
+                    alert(`✅ 방 공유 링크가 복사되었습니다:\n${shareUrl}`);
+                }).catch(() => prompt('아래 방 공유 링크를 복사하세요:', shareUrl));
+            } else {
+                prompt('아래 방 공유 링크를 복사하세요:', shareUrl);
+            }
+        }
+
         // =========================================================
         // 4. 센터 상태 관리 및 로컬+클라우드 저장
         // =========================================================
@@ -1357,7 +1403,54 @@
             document.getElementById('managerFilter').value = '';
             document.getElementById('searchInput').value = '';
             currentPptSlideIndex = 0;
+            updateUndoButtonUI();
         }
+
+        const undoStackByCenter = { gwangju: [], daejeon: [] };
+        const MAX_UNDO_HISTORY = 20;
+
+        function updateUndoButtonUI() {
+            const btn = document.getElementById('btnUndo');
+            if (!btn || activeCenterKey === 'cs3') return;
+            const stack = undoStackByCenter[activeCenterKey] || [];
+            btn.disabled = stack.length === 0;
+            btn.title = stack.length > 0 ? `최근 변경 취소: ${stack[stack.length - 1].label} (Ctrl+Z)` : '취소할 최근 변경이 없습니다 (Ctrl+Z)';
+        }
+
+        function pushUndoSnapshot(label) {
+            if (activeCenterKey !== 'gwangju' && activeCenterKey !== 'daejeon') return;
+            const stack = undoStackByCenter[activeCenterKey];
+            stack.push({
+                label,
+                data: JSON.parse(JSON.stringify(tableData)),
+                colors: JSON.parse(JSON.stringify(groupColors))
+            });
+            if (stack.length > MAX_UNDO_HISTORY) stack.shift();
+            updateUndoButtonUI();
+        }
+
+        function undoLastAction() {
+            if (!requireEditPermission()) return;
+            if (activeCenterKey !== 'gwangju' && activeCenterKey !== 'daejeon') return;
+            const stack = undoStackByCenter[activeCenterKey];
+            if (!stack || stack.length === 0) return;
+
+            const prev = stack.pop();
+            tableData = prev.data;
+            groupColors = prev.colors;
+            persistState(`실행 취소: ${prev.label}`);
+            updateUndoButtonUI();
+            filterData();
+        }
+
+        document.addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+                if (!isEditUnlocked || isPptMode || activeCenterKey === 'cs3') return;
+                if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+                e.preventDefault();
+                undoLastAction();
+            }
+        });
 
         function switchCenter(centerKey) {
             if (activeCenterKey === centerKey) return;
@@ -1604,9 +1697,9 @@
                 const idxB = cfg.groupOrder.indexOf(b.group);
                 return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
             }).map(g => ({
-                ...g, dailyDAvg: (g.totalTrip / 365).toFixed(2),
+                ...g, dailyDAvg: calcAnnualDailyAvg(g.totalTrip),
                 managers: Object.values(g.managersMap).map(m => ({
-                    ...m, dailyDAvg: (m.totalTrip / 365).toFixed(2),
+                    ...m, dailyDAvg: calcAnnualDailyAvg(m.totalTrip),
                     regions: m.regions.sort((r1, r2) => Number(r2.trip) - Number(r1.trip))
                 }))
             }));
@@ -1632,25 +1725,11 @@
             else document.exitFullscreen().catch(() => {});
         }
 
-        function renderPptView() {
-            const groups = getOrderedGroupsStructure();
-            const slides = getPptSlideDefs();
-            if (currentPptSlideIndex >= slides.length) currentPptSlideIndex = 0;
+        function buildPptSlideHtml(slide, slideIdx, totalSlides, ctx) {
+            const { groups, totalSys, totalTrip, dailyTotalDAvg, totalMgrs, todayStr } = ctx;
 
-            document.getElementById('pptSlideTabs').innerHTML = slides.map((s, idx) =>
-                `<button type="button" class="ppt-tab-btn ${idx === currentPptSlideIndex ? 'active' : ''}" onclick="selectPptSlide(${idx})">${escapeHtml(s.title)}</button>`
-            ).join('');
-
-            const totalSys = tableData.reduce((s, d) => s + Number(d.system), 0);
-            const totalTrip = tableData.reduce((s, d) => s + Number(d.trip), 0);
-            const dailyTotalDAvg = (totalTrip / 365).toFixed(2);
-            const totalMgrs = new Set(tableData.map(d => d.manager)).size;
-            const todayStr = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' });
-            const currentSlide = slides[currentPptSlideIndex];
-            const canvas = document.getElementById('pptSlideCanvas');
-
-            if (currentSlide.id === 'overview') {
-                canvas.innerHTML = `
+            if (slide.id === 'overview') {
+                return `
                     <div class="slide-header">
                         <div class="slide-header-left"><h2>${escapeHtml(cfg.name)} 섹터별 최종 담당인원 및 로테이션 현황</h2><p>${escapeHtml(cfg.pptSubTitle)}</p></div>
                         <div class="slide-kpi-strip">
@@ -1682,8 +1761,10 @@
                             <span>※ 키보드 좌우 방향키(← / →)로 슬라이드 전환 가능</span>
                         </div>
                     </div>
-                    <div class="slide-footer"><span>${escapeHtml(cfg.pptFooterNote)}</span><span>기준일: ${todayStr} &nbsp;|&nbsp; Slide ${currentPptSlideIndex + 1} / ${slides.length}</span></div>`;
-            } else if (currentSlide.id === 'summary_table') {
+                    <div class="slide-footer"><span>${escapeHtml(cfg.pptFooterNote)}</span><span>기준일: ${todayStr} &nbsp;|&nbsp; Slide ${slideIdx + 1} / ${totalSlides}</span></div>`;
+            }
+
+            if (slide.id === 'summary_table') {
                 let rowHtml = '';
                 groups.forEach(g => {
                     const safeColor = escapeHtml(g.color);
@@ -1700,7 +1781,7 @@
                         </tr>`;
                     });
                 });
-                canvas.innerHTML = `
+                return `
                     <div class="slide-header">
                         <div class="slide-header-left"><h2>${escapeHtml(cfg.name)} 섹터별 담당인원 · 로테이션 · 관할구역 총괄표</h2><p>인원별 SYSTEM 보유 규모, 출장 부하(일평균 D-Avg) 및 로테이션 매칭 일람</p></div>
                         <div class="slide-kpi-strip">
@@ -1710,11 +1791,13 @@
                         </div>
                     </div>
                     <div class="slide-body"><table class="ppt-detail-table"><thead><tr><th style="width:110px;">소속 섹터</th><th style="width:95px;">담당 매니저</th><th style="width:115px;">로테이션 담당</th><th style="width:75px;">구역 수</th><th style="width:100px;">SYSTEM</th><th style="width:105px;">${escapeHtml(cfg.shortTripLabel)}</th><th style="width:85px;">일평균 D-Avg</th><th>최종 담당 시·군·구 목록 (출장 건수)</th></tr></thead><tbody>${rowHtml}</tbody></table></div>
-                    <div class="slide-footer"><span>${escapeHtml(cfg.pptFooterNote)}</span><span>기준일: ${todayStr} &nbsp;|&nbsp; Slide ${currentPptSlideIndex + 1} / ${slides.length}</span></div>`;
-            } else if (currentSlide.groupData) {
-                const g = currentSlide.groupData;
+                    <div class="slide-footer"><span>${escapeHtml(cfg.pptFooterNote)}</span><span>기준일: ${todayStr} &nbsp;|&nbsp; Slide ${slideIdx + 1} / ${totalSlides}</span></div>`;
+            }
+
+            if (slide.groupData) {
+                const g = slide.groupData;
                 const safeColor = escapeHtml(g.color);
-                canvas.innerHTML = `
+                return `
                     <div class="slide-header" style="border-bottom-color: ${safeColor};">
                         <div class="slide-header-left"><h2>${escapeHtml(cfg.name)} [${escapeHtml(g.group)} 섹터] 최종 담당인원 및 로테이션 세부 현황</h2><p>소속 매니저 ${g.managers.length}명 · 관할 구역 ${g.regionCount}개 세부 배정 내역</p></div>
                         <div class="slide-kpi-strip">
@@ -1737,13 +1820,55 @@
                             <div style="flex:1;"><div style="font-size:12px; font-weight:bold; color:#334155; margin-bottom:8px;">📍 관할 구역별 세부 현황 (${m.regions.length}개 구역)</div>
                                 <table class="ppt-detail-table" style="font-size:12px;">
                                     <thead><tr><th style="padding:6px;">시도</th><th style="padding:6px;">지역구분</th><th style="padding:6px;">SYSTEM</th><th style="padding:6px;">${escapeHtml(cfg.shortTripLabel)}</th><th style="padding:6px;">일평균 D-Avg</th></tr></thead>
-                                    <tbody>${m.regions.map(r => `<tr><td style="padding:6px;">${escapeHtml(r.sido)}</td><td style="padding:6px; font-weight:bold;">${escapeHtml(r.region)}</td><td style="padding:6px;">${r.system}</td><td style="padding:6px; font-weight:bold; color:${Number(r.trip)>=cfg.majorThreshold?'#b91c1c':'#0f172a'};">${r.trip}</td><td style="padding:6px;">${(Number(r.trip) / 365).toFixed(2)}</td></tr>`).join('')}</tbody>
+                                    <tbody>${m.regions.map(r => `<tr><td style="padding:6px;">${escapeHtml(r.sido)}</td><td style="padding:6px; font-weight:bold;">${escapeHtml(r.region)}</td><td style="padding:6px;">${r.system}</td><td style="padding:6px; font-weight:bold; color:${Number(r.trip)>=cfg.majorThreshold?'#b91c1c':'#0f172a'};">${r.trip}</td><td style="padding:6px;">${calcAnnualDailyAvg(r.trip)}</td></tr>`).join('')}</tbody>
                                 </table>
                             </div>
                         </div>`).join('')}
                     </div></div>
-                    <div class="slide-footer"><span>${escapeHtml(cfg.pptFooterNote)}</span><span>기준일: ${todayStr} &nbsp;|&nbsp; Slide ${currentPptSlideIndex + 1} / ${slides.length}</span></div>`;
+                    <div class="slide-footer"><span>${escapeHtml(cfg.pptFooterNote)}</span><span>기준일: ${todayStr} &nbsp;|&nbsp; Slide ${slideIdx + 1} / ${totalSlides}</span></div>`;
             }
+            return '';
+        }
+
+        function getPptRenderContext() {
+            const groups = getOrderedGroupsStructure();
+            const slides = getPptSlideDefs();
+            const totalSys = tableData.reduce((s, d) => s + Number(d.system), 0);
+            const totalTrip = tableData.reduce((s, d) => s + Number(d.trip), 0);
+            const dailyTotalDAvg = calcAnnualDailyAvg(totalTrip);
+            const totalMgrs = new Set(tableData.map(d => d.manager)).size;
+            const todayStr = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' });
+            return { groups, slides, totalSys, totalTrip, dailyTotalDAvg, totalMgrs, todayStr };
+        }
+
+        function renderPptView() {
+            const ctx = getPptRenderContext();
+            const { slides } = ctx;
+            if (currentPptSlideIndex >= slides.length) currentPptSlideIndex = 0;
+
+            document.getElementById('pptSlideTabs').innerHTML = slides.map((s, idx) =>
+                `<button type="button" class="ppt-tab-btn ${idx === currentPptSlideIndex ? 'active' : ''}" onclick="selectPptSlide(${idx})">${escapeHtml(s.title)}</button>`
+            ).join('');
+
+            const canvas = document.getElementById('pptSlideCanvas');
+            canvas.innerHTML = buildPptSlideHtml(slides[currentPptSlideIndex], currentPptSlideIndex, slides.length, ctx);
+        }
+
+        function printAllPptSlides() {
+            const ctx = getPptRenderContext();
+            const container = document.getElementById('pptPrintAllContainer');
+            container.innerHTML = ctx.slides.map((s, idx) =>
+                `<div class="ppt-slide ppt-print-page">${buildPptSlideHtml(s, idx, ctx.slides.length, ctx)}</div>`
+            ).join('');
+
+            document.body.classList.add('print-all-slides');
+            const cleanup = () => {
+                document.body.classList.remove('print-all-slides');
+                container.innerHTML = '';
+                window.removeEventListener('afterprint', cleanup);
+            };
+            window.addEventListener('afterprint', cleanup);
+            window.print();
         }
 
         document.addEventListener('keydown', function(e) {
@@ -1800,6 +1925,7 @@
         function loadSavedSlot(idx) {
             const slot = savedSlots[idx];
             if (!slot || !confirm(`[${slot.name}] (${slot.savedAt}) 상태로 불러오시겠습니까?`)) return;
+            if (isEditUnlocked) pushUndoSnapshot(`슬롯 불러오기 (${slot.name})`);
             tableData = JSON.parse(JSON.stringify(slot.data));
             groupColors = JSON.parse(JSON.stringify(slot.colors || cfg.defaultGroupColors));
             document.getElementById('groupFilter').value = '';
@@ -1873,6 +1999,7 @@
 
         function updateGroupColor(groupName, newColor) {
             if (!requireEditPermission()) { filterData(); return; }
+            pushUndoSnapshot(`${groupName} 색상 변경`);
             groupColors[groupName] = newColor;
             persistState('색상 저장됨');
             filterData();
@@ -1912,7 +2039,7 @@
             return Object.values(mapByMgr).map(m => ({
                 manager: m.manager, groupLabel: [...m.groups].join(', '), primaryGroup: [...m.groups][0] || '',
                 rotationLabel: [...m.rotations].join(', '), count: m.regions.length, regionsText: m.regions.join(', '),
-                system: m.system, trip: m.trip, dAvg: Number((m.trip / 365).toFixed(2))
+                system: m.system, trip: m.trip, dAvg: Number(calcAnnualDailyAvg(m.trip))
             }));
         }
 
@@ -1941,7 +2068,7 @@
             document.getElementById('rankSummaryBar').innerHTML = `
                 <div class="rank-stat-box"><small>인당 평균 SYSTEM</small><strong>${Math.round(totalSys / mgrCount).toLocaleString()}대</strong></div>
                 <div class="rank-stat-box"><small>인당 평균 ${escapeHtml(cfg.shortTripLabel)}</small><strong>${Math.round(totalTrip / mgrCount).toLocaleString()}건</strong></div>
-                <div class="rank-stat-box"><small>${escapeHtml(cfg.name)} 전체 일평균 D-Avg</small><strong>${(totalTrip / 365).toFixed(2)}</strong></div>
+                <div class="rank-stat-box"><small>${escapeHtml(cfg.name)} 전체 일평균 D-Avg</small><strong>${calcAnnualDailyAvg(totalTrip)}</strong></div>
                 <div class="rank-stat-box"><small>최다 출장 / 최다 SYSTEM</small><strong>${escapeHtml([...list].sort((a,b)=>b.trip-a.trip)[0]?.manager || '-')} / ${escapeHtml([...list].sort((a,b)=>b.system-a.system)[0]?.manager || '-')}</strong></div>`;
 
             document.getElementById('rankingTableBody').innerHTML = list.map((item, idx) => {
@@ -2007,6 +2134,7 @@
             const newRot = document.getElementById('bulkNewRotation').value.trim();
             if (!newMgr) { alert('새 담당자 이름을 입력해 주세요.'); return; }
 
+            pushUndoSnapshot(`일괄변경 (${oldMgr} → ${newMgr})`);
             let count = 0;
             tableData.forEach(item => {
                 if (item.manager === oldMgr) {
@@ -2186,7 +2314,7 @@
         function exportToExcel() {
             const exportRows = tableData.map(item => ({
                 '그룹': item.group, 'Rotation': item.rotation, '담당자': item.manager, '시도': item.sido,
-                '지역구분': item.region, 'SYSTEM': item.system, [cfg.tripMetricLabel]: item.trip, '일평균 D-Avg': Number((item.trip / 365).toFixed(2))
+                '지역구분': item.region, 'SYSTEM': item.system, [cfg.tripMetricLabel]: item.trip, '일평균 D-Avg': Number(calcAnnualDailyAvg(item.trip))
             }));
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(exportRows), `${cfg.name}_섹터현황`);
@@ -2217,11 +2345,17 @@
                 });
         }
 
+        const geoLayerCache = { gwangju: null, daejeon: null };
+        let subGeoLayerDaejeon = null;
+
         function findMatchingItemMuni(feature, dataList) {
-            const name = feature.properties.name;
+            const name = String(feature.properties.name || '');
             const code = String(feature.properties.code || '');
             if (activeCenterKey === 'gwangju') {
-                return dataList.find(item => (item.region === '벌교' && name === '보성군') || name === item.region);
+                return (
+                    dataList.find(item => (item.region === '벌교' && name === '보성군') || name === item.region) ||
+                    dataList.find(item => item.region && (name.startsWith(item.region) || item.region.includes(name)))
+                );
             } else {
                 if (code.startsWith('25')) return dataList.find(item => item.region === '대전');
                 if (code.startsWith('29')) return dataList.find(item => item.region === '세종 조치원 제외');
@@ -2230,7 +2364,10 @@
                 if (code === '33043') return dataList.find(item => item.region === '흥덕구');
                 if (code === '33044') return dataList.find(item => item.region === '청원구 오창, 북이 제외');
                 if (code.startsWith('3401')) return dataList.find(item => item.region === '천안시');
-                return dataList.find(item => name === item.region || name.startsWith(item.region));
+                return (
+                    dataList.find(item => name === item.region) ||
+                    dataList.find(item => item.region && (name.startsWith(item.region) || item.region.includes(name)))
+                );
             }
         }
 
@@ -2253,52 +2390,90 @@
 
         function renderMapLayers(data) {
             if (!map) return;
-            if (geoLayer) map.removeLayer(geoLayer);
-            if (subGeoLayer) map.removeLayer(subGeoLayer);
             markerLayerGroup.clearLayers();
 
-            if (geoJsonMuni) {
-                geoLayer = L.geoJSON(geoJsonMuni, {
-                    filter: f => {
-                        const code = String(f.properties.code || '');
-                        return activeCenterKey === 'gwangju'
-                            ? (code.startsWith('24') || code.startsWith('35') || code.startsWith('36') || code === '34380')
-                            : (code.startsWith('25') || code.startsWith('29') || code.startsWith('33') || code.startsWith('34') || code === '35350');
-                    },
-                    style: f => {
-                        const m = findMatchingItemMuni(f, data);
-                        return m ? { fillColor: getGroupColor(m.group), fillOpacity: 0.44, color: '#334155', weight: 1.4 } : { fillColor: '#cbd5e1', fillOpacity: 0.1, color: '#94a3b8', weight: 0.7 };
-                    },
-                    onEachFeature: (f, layer) => {
-                        const m = findMatchingItemMuni(f, data);
-                        if (m) {
-                            layer.bindPopup(`<div style="font-size:12px; line-height:1.5;"><strong>${escapeHtml(m.sido)} ${escapeHtml(m.region)}</strong> <small style="color:#64748b;">(${escapeHtml(f.properties.name)})</small><br>그룹: <b style="color:${escapeHtml(getGroupColor(m.group))};">${escapeHtml(m.group)}</b> | 담당: <b>${escapeHtml(m.manager)}</b><br>SYSTEM: ${m.system} | ${escapeHtml(cfg.shortTripLabel)}: <b>${m.trip}</b><br>일평균 D-Avg: ${(m.trip / 365).toFixed(2)}</div>`);
-                            layer.on('mouseover', function() { this.setStyle({ fillOpacity: 0.70, weight: 2.3 }); });
-                            layer.on('mouseout', function() { this.setStyle({ fillOpacity: 0.44, weight: 1.4 }); });
+            if (geoJsonMuni && (activeCenterKey === 'gwangju' || activeCenterKey === 'daejeon')) {
+                const targetLayer = geoLayerCache[activeCenterKey];
+                if (geoLayer && geoLayer !== targetLayer && map.hasLayer(geoLayer)) {
+                    map.removeLayer(geoLayer);
+                }
+
+                if (!geoLayerCache[activeCenterKey]) {
+                    const centerForLayer = activeCenterKey;
+                    geoLayerCache[centerForLayer] = L.geoJSON(geoJsonMuni, {
+                        filter: f => {
+                            const code = String(f.properties.code || '');
+                            return centerForLayer === 'gwangju'
+                                ? (code.startsWith('24') || code.startsWith('35') || code.startsWith('36') || code === '34380')
+                                : (code.startsWith('25') || code.startsWith('29') || code.startsWith('33') || code.startsWith('34') || code === '35350');
+                        },
+                        onEachFeature: (f, layer) => {
+                            layer.on('mouseover', function() {
+                                if (this._matchedItem) this.setStyle({ fillOpacity: 0.70, weight: 2.3 });
+                            });
+                            layer.on('mouseout', function() {
+                                if (this._matchedItem) this.setStyle({ fillOpacity: 0.44, weight: 1.4 });
+                            });
                         }
+                    });
+                }
+
+                geoLayer = geoLayerCache[activeCenterKey];
+                if (!map.hasLayer(geoLayer)) geoLayer.addTo(map);
+
+                geoLayer.eachLayer(layer => {
+                    const f = layer.feature;
+                    const m = findMatchingItemMuni(f, data);
+                    layer._matchedItem = m || null;
+                    if (m) {
+                        layer.setStyle({ fillColor: getGroupColor(m.group), fillOpacity: 0.44, color: '#334155', weight: 1.4 });
+                        layer.bindPopup(`<div style="font-size:12px; line-height:1.5;"><strong>${escapeHtml(m.sido)} ${escapeHtml(m.region)}</strong> <small style="color:#64748b;">(${escapeHtml(f.properties.name)})</small><br>그룹: <b style="color:${escapeHtml(getGroupColor(m.group))};">${escapeHtml(m.group)}</b> | 담당: <b>${escapeHtml(m.manager)}</b><br>SYSTEM: ${m.system} | ${escapeHtml(cfg.shortTripLabel)}: <b>${m.trip}</b><br>일평균 D-Avg: ${calcAnnualDailyAvg(m.trip)}</div>`);
+                    } else {
+                        layer.setStyle({ fillColor: '#cbd5e1', fillOpacity: 0.1, color: '#94a3b8', weight: 0.7 });
+                        layer.unbindPopup();
                     }
-                }).addTo(map);
+                });
+            } else if (geoLayer && map.hasLayer(geoLayer)) {
+                map.removeLayer(geoLayer);
             }
 
             if (geoJsonSub && activeCenterKey === 'daejeon') {
-                subGeoLayer = L.geoJSON(geoJsonSub, {
-                    filter: f => findMatchingItemSub(f, data) !== null,
-                    style: f => ({ fillColor: getGroupColor(findMatchingItemSub(f, data).group), fillOpacity: 0.72, color: '#0f172a', weight: 1.8, dashArray: '3, 2' }),
-                    onEachFeature: (f, layer) => {
-                        const m = findMatchingItemSub(f, data);
-                        if (m) {
-                            layer.bindPopup(`<div style="font-size:12px; line-height:1.5;"><strong>📍 [세부경계] ${escapeHtml(m.sido)} ${escapeHtml(m.region)}</strong><br>행정동/읍면: <b>${escapeHtml(f.properties.name)}</b><br>그룹: <b style="color:${escapeHtml(getGroupColor(m.group))};">${escapeHtml(m.group)}</b> | 담당: <b>${escapeHtml(m.manager)}</b><br>SYSTEM: ${m.system} | ${escapeHtml(cfg.shortTripLabel)}: <b>${m.trip}</b><br>일평균 D-Avg: ${(m.trip / 365).toFixed(2)}</div>`);
-                            layer.on('mouseover', function() { this.setStyle({ fillOpacity: 0.88, weight: 2.6 }); });
-                            layer.on('mouseout', function() { this.setStyle({ fillOpacity: 0.72, weight: 1.8 }); });
+                if (!subGeoLayerDaejeon) {
+                    subGeoLayerDaejeon = L.geoJSON(geoJsonSub, {
+                        filter: f => findMatchingItemSub(f, CENTER_CONFIGS.daejeon.defaultData) !== null,
+                        onEachFeature: (f, layer) => {
+                            layer.on('mouseover', function() {
+                                if (this._matchedItem) this.setStyle({ fillOpacity: 0.88, weight: 2.6 });
+                            });
+                            layer.on('mouseout', function() {
+                                if (this._matchedItem) this.setStyle({ fillOpacity: 0.72, weight: 1.8 });
+                            });
                         }
+                    });
+                }
+                subGeoLayer = subGeoLayerDaejeon;
+                if (!map.hasLayer(subGeoLayer)) subGeoLayer.addTo(map);
+
+                subGeoLayer.eachLayer(layer => {
+                    const f = layer.feature;
+                    const m = findMatchingItemSub(f, data);
+                    layer._matchedItem = m || null;
+                    if (m) {
+                        layer.setStyle({ fillColor: getGroupColor(m.group), fillOpacity: 0.72, opacity: 1, color: '#0f172a', weight: 1.8, dashArray: '3, 2' });
+                        layer.bindPopup(`<div style="font-size:12px; line-height:1.5;"><strong>📍 [세부경계] ${escapeHtml(m.sido)} ${escapeHtml(m.region)}</strong><br>행정동/읍면: <b>${escapeHtml(f.properties.name)}</b><br>그룹: <b style="color:${escapeHtml(getGroupColor(m.group))};">${escapeHtml(m.group)}</b> | 담당: <b>${escapeHtml(m.manager)}</b><br>SYSTEM: ${m.system} | ${escapeHtml(cfg.shortTripLabel)}: <b>${m.trip}</b><br>일평균 D-Avg: ${calcAnnualDailyAvg(m.trip)}</div>`);
+                    } else {
+                        layer.setStyle({ fillOpacity: 0, opacity: 0, weight: 0 });
+                        layer.unbindPopup();
                     }
-                }).addTo(map);
+                });
+            } else if (subGeoLayer && map.hasLayer(subGeoLayer)) {
+                map.removeLayer(subGeoLayer);
             }
 
             data.forEach(item => {
                 const color = escapeHtml(getGroupColor(item.group));
                 const marker = L.circleMarker([item.lat, item.lng], { radius: 4.5, fillColor: color, color: '#ffffff', weight: 1.5, opacity: 1, fillOpacity: 1 })
-                    .bindPopup(`<div style="font-size:12px; line-height:1.5;"><strong>${escapeHtml(item.sido)} ${escapeHtml(item.region)}</strong><br>그룹: <b style="color:${color};">${escapeHtml(item.group)}</b> | 담당: <b>${escapeHtml(item.manager)}</b><br>SYSTEM: ${item.system} | ${escapeHtml(cfg.shortTripLabel)}: <b>${item.trip}</b><br>일평균 D-Avg: ${(item.trip / 365).toFixed(2)}</div>`);
+                    .bindPopup(`<div style="font-size:12px; line-height:1.5;"><strong>${escapeHtml(item.sido)} ${escapeHtml(item.region)}</strong><br>그룹: <b style="color:${color};">${escapeHtml(item.group)}</b> | 담당: <b>${escapeHtml(item.manager)}</b><br>SYSTEM: ${item.system} | ${escapeHtml(cfg.shortTripLabel)}: <b>${item.trip}</b><br>일평균 D-Avg: ${calcAnnualDailyAvg(item.trip)}</div>`);
                 marker.bindTooltip(`${escapeHtml(item.region)}`, { permanent: true, direction: 'bottom', offset: [0, 2], className: 'permanent-region-label' });
                 markerLayerGroup.addLayer(marker);
             });
@@ -2349,7 +2524,7 @@
 
             document.getElementById('totalSystem').innerText = totalSys.toLocaleString();
             document.getElementById('totalTrip').innerText = totalTrp.toLocaleString();
-            document.getElementById('avgDAvg').innerText = totalSys > 0 ? (totalTrp / totalSys).toFixed(2) : '0.00';
+            document.getElementById('tripPerSysRatio').innerText = totalSys > 0 ? (totalTrp / totalSys).toFixed(2) : '0.00';
 
             const groupMap = {};
             tableData.forEach(item => {
@@ -2420,7 +2595,7 @@
 
                     const badgeSpan = document.createElement('span');
                     badgeSpan.className = 'badge';
-                    badgeSpan.innerText = `Sys: ${info.totalSys} | 출장: ${info.totalTrip} | 일평균: ${(info.totalTrip / 365).toFixed(2)}`;
+                    badgeSpan.innerText = `Sys: ${info.totalSys} | 출장: ${info.totalTrip} | 일평균: ${calcAnnualDailyAvg(info.totalTrip)}`;
 
                     h3El.appendChild(leftSpan);
                     h3El.appendChild(badgeSpan);
@@ -2437,7 +2612,7 @@
                     groupDiv.appendChild(cardEl);
                 }
 
-                statSpan.innerText = `Sys: ${groupSys} | 출장: ${groupTrip} | 일평균: ${(groupTrip / 365).toFixed(2)}`;
+                statSpan.innerText = `Sys: ${groupSys} | 출장: ${groupTrip} | 일평균: ${calcAnnualDailyAvg(groupTrip)}`;
                 sectorContainer.appendChild(groupDiv);
             });
 
@@ -2449,6 +2624,7 @@
             const item = tableData.find(d => d.id === Number(regionId));
             if (!item || (item.manager === newManager && item.group === newGroup && item.rotation === newRotation)) return;
 
+            pushUndoSnapshot(`${item.region} → ${newManager}`);
             item.manager = newManager;
             item.group = newGroup;
             item.rotation = newRotation;
@@ -2520,6 +2696,12 @@
             });
         })();
 
+        let filterDebounceTimer = null;
+        function filterDataDebounced() {
+            clearTimeout(filterDebounceTimer);
+            filterDebounceTimer = setTimeout(filterData, 180);
+        }
+
         function filterData() {
             const gVal = document.getElementById('groupFilter').value;
             const mVal = document.getElementById('managerFilter').value;
@@ -2584,8 +2766,9 @@
             const trip = parseInt(document.getElementById('mTrip').value) || 0;
             if (!region) { alert('지역구분(시/군/구) 이름을 입력해 주세요.'); return; }
 
+            pushUndoSnapshot(id ? `${region} 수정` : `${region} 추가`);
             if (id) {
-                const index = tableData.findIndex(d => d.id == id);
+                const index = tableData.findIndex(d => d.id === Number(id));
                 if (index !== -1) tableData[index] = { id: Number(id), group, rotation, manager, sido, region, lat, lng, system, trip };
             } else {
                 tableData.push({ id: Date.now(), group, rotation, manager, sido, region, lat, lng, system, trip });
@@ -2599,6 +2782,7 @@
             if (!requireEditPermission()) return;
             const target = tableData.find(d => d.id === id);
             if (confirm(`${target ? `[${target.sido} ${target.region}]` : '이'} 구역 데이터를 삭제하시겠습니까?`)) {
+                pushUndoSnapshot(`${target ? target.region : '구역'} 삭제`);
                 tableData = tableData.filter(d => d.id !== id);
                 persistState('구역 삭제 저장됨');
                 filterData();
@@ -2608,6 +2792,7 @@
         function resetData() {
             if (!requireEditPermission()) return;
             if (confirm(`모든 데이터와 조별 색상을 [${cfg.name}] 원본 상태로 되돌리시겠습니까?`)) {
+                pushUndoSnapshot(`${cfg.name} 초기화`);
                 localStorage.removeItem(cfg.storageDataKey);
                 localStorage.removeItem(cfg.storageColorKey);
                 localStorage.removeItem(`${cfg.storageDataKey}_meta`);
